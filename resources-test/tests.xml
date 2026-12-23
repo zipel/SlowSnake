@@ -1,0 +1,6 @@
+<!-- Made by tools/pack-rooms.js, only in test builds -->
+<resources>
+    <jsonData id="Vectors" filename="vectors.json" />
+    <jsonData id="Solutions" filename="solutions.json" />
+    <jsonData id="Demo" filename="demo.json" />
+</resources>

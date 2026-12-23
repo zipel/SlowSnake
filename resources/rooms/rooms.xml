@@ -1,0 +1,11 @@
+<!-- Made by tools/pack-rooms.js -->
+<resources>
+    <jsonData id="Rooms0" filename="rooms0.json" />
+    <jsonData id="Rooms1" filename="rooms1.json" />
+    <jsonData id="Rooms2" filename="rooms2.json" />
+    <jsonData id="Rooms3" filename="rooms3.json" />
+    <jsonData id="Rooms4" filename="rooms4.json" />
+    <jsonData id="Rooms5" filename="rooms5.json" />
+    <jsonData id="Rooms6" filename="rooms6.json" />
+    <jsonData id="Rooms7" filename="rooms7.json" />
+</resources>
