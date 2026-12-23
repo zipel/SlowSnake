@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slow Snake</title>
+<meta name="claude:search" content="A playable prototype of Slow Snake, a puzzle version of the classic Snake game on a round watch. The snake moves one square per press: the player eats apples and mice, pushes boxes, leaves each room by a hole, takes steps back, and crosses a blue stone to get short again. The score is how deep you get. It has a daily run and snakes to unlock, in an underground burrow look with grass at the top.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&family=Roboto+Condensed:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--soil:#2a1910;--deep:#1b100a;--ink:#fbf1e4;--soft:#d9c4ab;--grass:#6fae45;--apple:#ef4f38;--gold:#f6bd48}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+.ground{position:absolute;inset:0 0 auto;width:100%;height:1100px;z-index:-1}
+header,main{max-width:1160px;margin:auto;padding-inline:max(4vw,16px)}
+header{padding-top:18px;height:118px}
+h1,h2{font-family:Grandstander,"Baloo 2",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,48px)}
+header p{margin:4px 0 0;font-weight:700;color:#e9f5da}
+main{display:grid;gap:34px;padding-bottom:56px}
+h2{font-size:23px;margin-bottom:10px}
+p,ul,dl{margin:0;max-width:62ch}
+ul{padding-left:1.1em;display:grid;gap:8px}
+
+/* the watch */
+.stage{display:grid;justify-items:center;gap:28px}
+.watch{--w:min(calc(100vw - 32px),520px);position:relative;width:var(--w);height:var(--w);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.strap{position:absolute;left:25%;right:25%;height:26%;background:linear-gradient(90deg,#15171a,#2b2f34 30%,#2b2f34 70%,#15171a);border-radius:18px}
+.strap:first-child{top:-3%}.strap+.strap{bottom:-3%}
+.case{pointer-events:none;position:absolute;inset:7%;border-radius:50%;background:radial-gradient(circle at 34% 26%,#8d949c,#4b5157 42%,#23272b 78%);box-shadow:0 18px 40px #0009,inset 0 0 0 2px #0006}
+.case::after{content:"";position:absolute;inset:4.6%;border-radius:50%;background:#050505;box-shadow:0 0 0 3px #15181b}
+canvas{position:absolute;inset:12.4%;width:75.2%;height:75.2%;border-radius:50%;background:#000;cursor:pointer;touch-action:none;outline-offset:6px}
+.watch button{position:absolute;width:56px;height:64px;margin:-32px -28px;padding:0;border:0;background:none;color:var(--ink);font:700 14px "Nunito Sans",system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.watch button::before{content:"";position:absolute;inset:7px 18px;border-radius:7px;background:linear-gradient(90deg,#a8afb6,#5b6168);box-shadow:0 2px 5px #0008;transform:rotate(var(--r));transition:transform .06s}
+.watch button:active::before,.watch button.on::before{transform:rotate(var(--r)) translateX(var(--p))}
+.watch button[disabled]{cursor:default}.watch button[disabled]::before{opacity:.6}
+button:focus-visible,canvas:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:10px}
+.names .tap{display:none}@media(pointer:coarse){.names span{display:none}.names .tap{display:inline}}
+.names{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;font-size:14px;color:var(--soft);text-align:center}
+kbd{font:700 13px/1 "Nunito Sans",system-ui,sans-serif;display:inline-block;padding:4px 7px;border-radius:6px;background:var(--ink);color:#2a1910;margin-inline:1px}
+b{color:#fff}
+
+/* the text beside it */
+.side{display:grid;gap:30px;align-content:start}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 16px}
+dt{font-weight:700}dd{margin:0;color:var(--soft)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tools button,.tools label{min-height:44px;padding:9px 15px;border:0;border-radius:12px;background:#4a2f1f;color:var(--ink);font:700 16px/1.6 "Nunito Sans",system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:9px}
+.tools button:hover,.tools label:hover{background:#5d3c28}
+input{width:20px;height:20px;accent-color:var(--apple);margin:0}
+.small{font-size:14px;color:var(--soft);margin-top:10px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(min-width:960px){main{grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:56px;align-items:start}.watch{--w:min(46vw,540px,calc(100vh - 210px))}.side{padding-top:72px}}
+@media(max-width:480px){.watch{--w:calc(100vw - 20px)}main{padding-inline:10px}.side{padding-inline:8px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg class="ground" viewBox="0 0 1240 1100" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+  <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1f5d63"/><stop offset="1" stop-color="#3f8a72"/></linearGradient><linearGradient id="end" x2="0" y2="1"><stop stop-color="#24150d"/><stop offset="1" stop-color="#1b100a"/></linearGradient></defs>
+  <path fill="url(#sky)" d="M0 0h1240v170H0z"/>
+  <path fill="#2f7a55" d="M0 92c150-34 260 12 420-6s240-40 400-16 260 20 420-10v90H0z"/>
+  <path fill="#4f8d36" d="M0 128c120-22 220-4 350-14s210-20 330-6 200 16 320 0 160-12 240-4v80H0z"/>
+  <path fill="#4a2b1a" d="M0 152c140-14 240 6 380-4s230-14 360 0 180 10 300-2 130-6 200 0v260H0z"/>
+  <path fill="#3a2115" d="M0 330c170 34 280-18 440 6s250 30 420 0 230-24 380 8v300H0z"/>
+  <path fill="#2d1a10" d="M0 540c190-30 310 24 480 4s270-34 430 0 210 22 330-6v320H0z"/>
+  <path fill="url(#end)" d="M0 770c200 26 330-22 500 0s290 22 440-6 190-8 300 10v326H0z"/>
+  <g fill="none" stroke="#2b1a10" stroke-width="7" stroke-linecap="round"><path d="M92 150c8 60-30 90-12 150s-22 80-10 130"/><path d="M84 236c30 18 34 44 62 52"/><path d="M1160 148c-14 70 24 110 2 170s18 90 4 140"/><path d="M1158 262c-34 14-40 46-70 58" stroke-width="5"/></g>
+  <g fill="#6d4a33"><ellipse cx="190" cy="470" rx="26" ry="17"/><ellipse cx="60" cy="640" rx="18" ry="12"/><ellipse cx="150" cy="800" rx="30" ry="18"/></g>
+  <g fill="#8a6247"><ellipse cx="184" cy="464" rx="15" ry="8"/><ellipse cx="143" cy="793" rx="16" ry="7"/></g>
+</svg>
+<header><h1>Slow Snake</h1><p>It only moves when you press.</p></header>
+<main>
+  <section class="stage" aria-label="The watch">
+    <div class="watch" id="watch">
+      <i class="strap"></i><i class="strap"></i>
+      <button id="b-light" style="left:14.2%;top:28.5%;--r:30deg;--p:3px" disabled aria-label="Light button, not used"></button>
+      <button id="b-up" style="left:6.4%;top:50%;--r:0deg;--p:4px" aria-label="Up. Hold for the menu"></button>
+      <button id="b-down" style="left:14.2%;top:71.5%;--r:-30deg;--p:3px" aria-label="Down"></button>
+      <button id="b-start" style="left:85.8%;top:28.5%;--r:-30deg;--p:-3px" aria-label="Start"></button>
+      <button id="b-back" style="left:85.8%;top:71.5%;--r:30deg;--p:-3px" aria-label="Back"></button>
+      <div class="case"></div>
+      <canvas id="screen" tabindex="0" role="img" aria-label="Watch screen"></canvas>
+    </div>
+    <p class="names"><span><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd> move</span><span><kbd>Enter</kbd> choose</span><span><kbd>Backspace</kbd> step back</span><span class="tap">Tap the side you want to go to. The buttons work too.</span></p>
+    <p class="sr" id="say" aria-live="polite"></p>
+  </section>
+  <section class="side">
+    <div>
+      <h2>How it plays</h2>
+      <ul>
+        <li>Eat everything in the room, then leave by the hole. The number on the hole shows what is left.</li>
+        <li>Every bite makes you longer, and you stay that long in the next room. So <b>your own body becomes the puzzle</b>.</li>
+        <li>Every third room has a <b>blue stone</b>. Go over it and you are short again. Cross it early and this room gets easier; after the last bite, the next one does.</li>
+        <li><b>How deep can you get?</b> Stuck with no steps back left, and the run is over. The rooms you clear also unlock two more snakes.</li>
+        <li>You start with 5 steps back. Each room gives you one more, and a second one if you used the fewest moves.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>The watch's buttons</h2>
+      <dl>
+        <dt>Start <kbd>P</kbd></dt><dd>straight on (top right)</dd>
+        <dt>Up <kbd>Q</kbd></dt><dd>up or left (middle left)</dd>
+        <dt>Down <kbd>A</kbd></dt><dd>down or right (bottom left)</dd>
+        <dt>Back <kbd>L</kbd></dt><dd>one step back (bottom right)</dd>
+        <dt>Hold Up <kbd>Esc</kbd></dt><dd>the menu</dd>
+      </dl>
+      <p class="small">Arrows on the screen's edge show where each button takes you now. Click the drawn buttons to feel it.</p>
+    </div>
+    <div>
+      <h2>Jump to a later room</h2>
+      <p>To see what comes, without playing up to it. These runs don't count as your deepest.</p>
+      <div class="tools" id="tools">
+        <button id="j3" data-n="3">Room 3, blue stone</button><button id="j4" data-n="4">Room 4, boxes</button><button id="j7" data-n="7">Room 7, a mouse</button><button id="j12" data-n="12">Room 12</button><button id="j18" data-n="18">Room 18</button>
+        <label for="all"><input type="checkbox" id="all"> All snakes</label>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+/* Slow Snake: the rules. Nothing is drawn here, so the page, the tests and later the watch code can follow the same file.
+   The board is a 7 x 7 square with cut corners: 37 cells, numbered row by row. Directions: 0 up, 1 right, 2 down, 3 left. */
+(function (E) {
+  const ROWS = [3, 5, 7, 7, 7, 5, 3], W = 7, X = [], Y = [], ID = {};
+  for (let y = 0; y < W; y++) for (let x = (W - ROWS[y]) / 2; x < (W + ROWS[y]) / 2; x++) { ID[x + ',' + y] = X.length; X.push(x); Y.push(y); }
+  const N = X.length, DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
+  const at = (x, y) => ID[x + ',' + y] ?? -1;
+  const NB = X.map((x, c) => DX.map((dx, d) => at(x + dx, Y[c] + DY[d])));
+  const BASE = 3, MAXLEN = 18;             // shortest snake, and the longest that may enter a room
+
+  // ---- rooms -------------------------------------------------------------------------------------------------------
+  // A stored room is [grid, way out of the hole, way the mouse looks, fewest moves per length, difficulty per length].
+  // grid: '.' floor  '#' rock  'o' box  'a' apple  'm' mouse  's' blue stone  'E' hole the snake comes from  'X' way out
+  const D62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  const turnCell = (c, k) => {             // k: 0 to 7, quarter turns plus a mirror
+    let x = X[c] - 3, y = Y[c] - 3; if (k & 4) x = -x; for (let i = 0; i < (k & 3); i++) [x, y] = [-y, x]; return at(x + 3, y + 3);
+  };
+  const turnDir = (d, k) => { if (k & 4 && d % 2) d = 4 - d; return (d + (k & 3)) % 4; };
+  function parse(r, k = 0) {
+    const room = { walls: Array(N).fill(0), boxes: [], apples: [], mouse: null, stone: -1, hole: -1, exit: -1 };
+    [...r[0]].forEach((ch, c0) => {
+      const c = turnCell(c0, k);
+      if (ch === '#') room.walls[c] = 1; else if (ch === 'o') room.boxes.push(c); else if (ch === 'a') room.apples.push(c);
+      else if (ch === 'm') room.mouse = { c, d: turnDir(+r[2], k) }; else if (ch === 's') room.stone = c; else if (ch === 'E') room.hole = c; else if (ch === 'X') room.exit = c;
+    });
+    room.first = NB[room.hole][turnDir(+r[1], k)]; return room;
+  }
+  const par = (r, len) => D62.indexOf(r[3][len - BASE]);   // fewest moves for a snake that enters with this length; 0 = can't be solved
+  const hard = (r, len) => +r[4][len - BASE];               // 0 to 9: in how many of ten tries a careful computer player gets stuck
+
+  // ---- moving ------------------------------------------------------------------------------------------------------
+  function enter(room, len, snake = 0) {
+    const body = [room.first]; while (body.length < len) body.push(room.hole);
+    return { body, walls: room.walls.slice(), boxes: room.boxes.slice(), apples: room.apples.slice(), mouse: room.mouse && { ...room.mouse }, stone: room.stone,
+      hole: room.hole, exit: room.exit, snake, power: snake ? 1 : 0, moves: 0, out: false };
+  }
+  const left = s => s.apples.length + (s.mouse ? 1 : 0);
+  const free = (s, c, body) => c >= 0 && !s.walls[c] && c !== s.exit && c !== s.stone && !s.boxes.includes(c) && !body.includes(c) && !s.apples.includes(c);
+  // what a step in direction d would do: '' (not allowed), 'go', 'eat', 'push', 'short', 'out' or 'break'
+  function look(s, d) {
+    if (s.out) return '';
+    const c = NB[s.body[0]][d]; if (c < 0) return '';
+    if (s.walls[c]) return s.snake === 2 && s.power ? 'break' : '';
+    if (c === s.exit) return left(s) ? '' : 'out';
+    const i = s.body.indexOf(c); if (i >= 0 && i < s.body.length - 1) return '';        // the tip of the tail moves away in time
+    if (c === s.body.find(q => q !== s.body[0])) return '';                              // never straight back onto its own neck
+    if (s.boxes.includes(c)) { const to = NB[c][d]; return free(s, to, s.body) && !(s.mouse && s.mouse.c === to) ? 'push' : ''; }
+    if (c === s.stone && s.body.length > BASE) return 'short';                           // the blue stone: only the front three cells go on
+    return s.apples.includes(c) || (s.mouse && s.mouse.c === c) ? 'eat' : 'go';
+  }
+  function step(s, d) {                    // gives a new state, or null if the step isn't allowed
+    const what = look(s, d); if (!what) return null;
+    const c = NB[s.body[0]][d], o = { ...s, walls: s.walls, moves: s.moves + 1 };
+    if (what === 'out') { o.out = true; o.body = [c, ...s.body.slice(0, -1)]; return o; }
+    if (what === 'break') { o.walls = s.walls.slice(); o.walls[c] = 0; o.power = 0; }
+    if (what === 'push') o.boxes = s.boxes.map(b => b === c ? NB[c][d] : b);
+    if (what === 'eat') { o.apples = s.apples.filter(a => a !== c); if (s.mouse && s.mouse.c === c) o.mouse = null; }
+    if (what === 'short') { o.stone = -1; o.body = [c, ...s.body.slice(0, BASE - 1)]; }
+    else o.body = [c, ...(what === 'eat' ? s.body : s.body.slice(0, -1))];              // eating: the tail stays where it is
+    if (o.mouse) {                         // the mouse takes one step too, and turns round when its way is blocked
+      let { c: m, d: md } = o.mouse, to = NB[m][md];
+      if (!free(o, to, o.body)) { md = (md + 2) % 4; to = NB[m][md]; if (!free(o, to, o.body)) to = m; }
+      o.mouse = { c: to, d: md };
+    }
+    return o;
+  }
+  const ways = s => [0, 1, 2, 3].filter(d => look(s, d));
+  function heading(s) {                    // the way the snake looks: away from the first body cell that isn't under its head
+    const h = s.body[0], n = s.body.find(c => c !== h); return NB[n].indexOf(h);
+  }
+  // Two-head: once per room the tail becomes the head
+  const canTurn = s => s.snake === 1 && s.power > 0 && !s.out;
+  const turnRound = s => canTurn(s) ? { ...s, body: s.body.slice().reverse(), power: 0, moves: s.moves + 1 } : null;
+  // three buttons are enough: Start goes straight on, Up is up or left, Down is down or right
+  function buttons(s) { const h = heading(s); return h % 2 ? { up: 0, start: h, down: 2 } : { up: 3, start: h, down: 1 }; }
+
+  // ---- a run -------------------------------------------------------------------------------------------------------
+  const hash = (...v) => { let h = 2166136261; for (const x of v) { h ^= x; h = Math.imul(h, 16777619); h ^= h >>> 13; h = Math.imul(h, 1540483477); h ^= h >>> 15; } return h >>> 0; };
+  const RULES = { undos: 5, perRoom: 1, perfect: 1, maxUndos: 9, stoneEvery: 3 };   // steps back: at the start, for each room, for the fewest moves, at most; a blue stone in every third room
+  const kindOf = r => (r[0].includes('o') ? 1 : 0) + (r[0].includes('m') ? 2 : 0);   // 0 plain, 1 boxes, 2 mouse, 3 both
+  const stony = r => r[0].includes('s'), stoneIn = n => n % RULES.stoneEvery === 0;
+  const food = r => r[0].split('a').length - 1 + (r[0].includes('m') ? 1 : 0);
+  function kindFor(seed, n) {              // new things come one at a time
+    if (n <= 3) return 0; if (n === 4) return 1; if (n === 7) return 2;                  // room 3 the blue stone, 4 boxes, 7 a mouse
+    const pool = n < 7 ? [0, 1] : n < 9 ? [0, 1, 2] : [0, 1, 2, 3, 3]; return pool[hash(seed, n, 77) % pool.length];
+  }
+  // whole numbers only, so a watch picks the same rooms: 100000 = always gets stuck
+  const target = (n, len) => Math.min(95000, 5000 * (n - 1) + 2200 * (len - BASE));  // how hard a room should be: deeper is harder, and so is a longer snake
+  const newRun = (seed, snake = 0, daily = '') => ({ seed, snake, daily, n: 0, len: BASE, undos: RULES.undos, used: [], room: -1, turn: 0 });
+  function pick(run, pool, len = run.len, n = run.n + 1) {       // the same seed, room number and length always give the same room
+    const kind = kindFor(run.seed, n), t = target(n, len); let best = -1, bs = 1e9;
+    for (const want of [kind, 1, 0, 2, 3]) {
+      pool.forEach((r, i) => {
+        if (kindOf(r) !== want || stony(r) !== stoneIn(n) || !par(r, len) || run.used.includes(i) || (n === 1 && food(r) > 2)) return;
+        const sc = Math.abs(hard(r, len) * 10000 - t) + (hash(run.seed, n, i) % 1000) * 22; if (sc < bs) { bs = sc; best = i; }
+      });
+      if (best >= 0) break;
+    }
+    return { room: best, turn: hash(run.seed, n, 5) % 8 };
+  }
+  function nextRoom(run, pool) { const p = pick(run, pool); return { ...run, ...p, n: run.n + 1, used: [...run.used, p.room] }; }
+  function cleared(run, pool, s) {         // the snake is out: it keeps its length, and gets take-backs
+    const best = par(pool[run.room], run.len), perfect = !!best && s.moves <= best;
+    return { ...run, len: Math.min(MAXLEN, s.body.length), perfect, best, undos: Math.min(RULES.maxUndos, run.undos + RULES.perRoom + (perfect ? RULES.perfect : 0)) };
+  }
+
+  Object.assign(E, { N, W, X, Y, NB, BASE, MAXLEN, RULES, parse, par, hard, enter, left, look, step, ways, heading, canTurn, turnRound, buttons, hash, kindOf, stony, stoneIn, food, kindFor, target, newRun, pick, nextRoom, cleared });
+})(typeof module !== 'undefined' ? module.exports : (window.SlowSnake = {}));
+</script>
+<script>
+/* Made by tools/make-rooms.js. 873 rooms, each proven solvable for every snake length from 3 to 18. Format: see engine.js. */
+(function (E) { E.ROOMS = [
+[".a..a...#.X#.............#..#E..a....",0,0,"DDDDDDDDDDDDDDDD","0100000001110000"],
+["#...#X......a#...........#..E.a..#...",0,0,"DDDDDDDDDDDDDDDD","0000024556789999"],
+["#..X.#.a......E.a.#.....#...#..a.a...",2,0,"HHHHHHHHHHHHHHHH","2125234466859888"],
+["...#...#.a.......#.#a.E...Xa.#...#.a.",1,0,"HHHJJLLLNNRRTTVX","0999999999999999"],
+["a....a..E.....#...a..a....##X....#.#.",2,0,"DDDDDDDDDDDDDDDD","7000244757555455"],
+["a......#.....................#.X.Ea..",0,0,"FFFFFFFFFFFFFFFF","0000300434332434"],
+[".a#E...............a......#..a...X...",1,0,"FFFFFFFFFFFFFFFF","0244544545677777"],
+["X..##.#E.......#..aa.#.a......#.##...",2,0,"DDDDDDDDDDDDDDDD","0001111311222112"],
+["E.a......#......#.#.#...X..#....a....",2,0,"BBBBBBBBBBBBBBBB","0106443464434423"],
+["..#Ea..#..#....a.a........#a.#....#X.",2,0,"KKKKMMOOOOOOQQSS","0001666656899999"],
+["aa.#...E##............a...a##...X#...",3,0,"EEEEEEEEEEEEEEEE","1323337799999999"],
+[".E.#a....a..##..........#.a....a.X...",1,0,"EEEEEEEEEEEEEEEE","0124222312333433"],
+[".#.a...E.......#.......X..a..#..aa...",2,0,"EEEEEEEEEEEEEEEE","2431187988979888"],
+["..E..........aX.#a#.#...........a....",3,0,"DDDDDDDDDDDDDDDD","0121223334335444"],
+["a......E.......a.#.#.X...........aa..",3,0,"KKKKKKKKKKKKKKKK","0001213321111210"],
+[".X..#.#.a.....#.aa...a#.......#.#...E",3,0,"IIIIIIIIIIIIIIII","8679889999999999"],
+["E.#.....#.........#.........X.a.a...#",1,0,"BBBBBBBBBBBBBBBB","0000123344547776"],
+[".aX....#Ea........a...#..#..a........",2,0,"HHHHHHHHHHHHHHHH","0050144664566665"],
+[".......aE.....#.......#a.a.........X.",1,0,"GGGGGGGGGGGGGGGG","0003000112334455"],
+["...#.........#.......aE#......a..#..X",0,0,"FFFFFFFFFFFFFFFF","4344665576656655"],
+["E.........#...X#a#.#.#.a..#.....aa...",1,0,"FFFFFFFFFFFFFFFF","0000000000110101"],
+["...a...EX......#.....#.......a..a..a.",3,0,"HHHHHHHHHHHHHHHH","0453456676689899"],
+["..........#..#.........#.a#.X...a.E..",0,0,"7777777777777777","0000011052235344"],
+["#.X...............#.a........a...E..#",3,0,"DDDDDDDDDDDDDDDD","0000401101235554"],
+["..a..#......a..............X...#a...E",3,0,"GGGGGGGGGGGGGGGG","0005488878779999"],
+["#......##...a..X.....a.a....##....E.#",1,0,"GGGGGGGGGGGGGGGG","2565576578789999"],
+[".aX....a#.....#.......#..a..#......aE",0,0,"FFFFFFFFFFFFFFFF","1022323578899999"],
+[".E.#....X........a#..............#aa.",2,0,"EEEEEEEEEEEEEEEE","1800221344466769"],
+[".a...a.X...#...a.........#.......E...",3,0,"FFFFFFFFFFFFFFFF","0000100043356869"],
+[".#.E...X...#.##a.a....##.#.....a...#.",2,0,"DDDDDDDDDDDDDDDD","0166665769778778"],
+["#a..........a....#a#X........E.....a#",1,0,"DDDDDDDDDDDDDDDD","6767776888889999"],
+[".#Xa........#..#.....#E.#......a.a.#.",1,0,"HHHHHHHHHHHHHHHH","0010012212222133"],
+["#.#X.......a......a...a.#.#..#...#.E.",3,0,"EEEEEEEEEEEEEEEE","3465355765666756"],
+["..a.a...#.#.#.#..a........X.a.#.#.E..",1,0,"JJJJJJJJJJJJJJJJ","5564555545545555"],
+["..#a....#......a..a..#a..##..X#.....E",0,0,"FFFFFFFFFFFFFFFF","2878886778988899"],
+["##......X...#a#a.a#..a............#E#",0,0,"GGGGGGGGGGGGGGGG","2584689999999999"],
+["..#E.#.a...#..#..#..a.a..aX..........",2,0,"FFFFFFFFFFFFFFFF","9999999999999999"],
+["a..a......#......a..aX....#......E...",3,0,"GGGGGGGGGGGGGGGG","0000000111011232"],
+["a....a.........#.....#E........X.....",1,0,"BBBBBBBBBBBBBBBB","0131223344454455"],
+[".#....a.#.#....a......a.Xa#.#......#E",0,0,"FFFFFFFFFFFFFFFF","0132235355555466"],
+["...E....#a..#X#.a....a....#.....a...#",1,0,"EEEEEEEEEEEEEEEE","4655655555677664"],
+[".a..#aa##.X...#.......#.....##..#.E..",1,0,"BBBBBBBBBBBBBBBB","4943368999999999"],
+[".E..X#.#.....a#.a.....#......#.#...a.",1,0,"HHHHHHHHHHHHHHHH","0000000003589878"],
+[".......X#.#.a#.E.......#aa#.#......a.",1,0,"CCCCCCCCCCCCCCCC","0000000011110001"],
+[".a.....aX...#.........E.#............",1,0,"FFFFFFFFFFFFFFFF","0000002000112345"],
+[".a.#...#......E#a.X..#...a...........",3,0,"DDDDDDDDDDDDDDDD","0000000121033312"],
+["..E.....#.X.#....#..aa..#a......#....",3,0,"DDDDDDDDDDDDDDDD","0000343427888897"],
+["....#.#.aX...aE..........#...#a..#...",2,0,"EEEEEEEEEEEEEEEE","0011242354566667"],
+["....X.a.#....##......E##....#..aa.a..",3,0,"FFFFFFFFFFFFFFFF","0122444423423324"],
+["..a.....a..#aX..............#....#.E#",0,0,"FFFFFFFFFFFFFFFF","0705005030102458"],
+["...E..##.##......#.a...X....#.....#a.",1,0,"CCCCCCCCCCCCCCCC","1211115547768777"],
+["....#.............a..E..X.......#.a..",2,0,"AAAAAAAAAAAAAAAA","3233324545454434"],
+["........#.a#..aE.........#..#..a.X..a",2,0,"KKKKKKKKKKKKKKKK","3467887898898898"],
+["X.##.......a........a.E..........##..",1,0,"BBBBBBBBBBBBBBBB","0001013222344635"],
+[".X..#...E.#..aa...........#..a.a#....",2,0,"GGGGGGGGGGGGGGGG","3488999999999999"],
+["#..aX.....a.#..E#...#...#....a.....a#",2,0,"DDDDDDDDDDDDDDDD","6656665646635755"],
+["aE..X........a..#a..#........a.......",1,0,"JJJJJJJJJJJJJLLN","5211042146445767"],
+["....a.a.....#.#........X..a......aE..",1,0,"GGGGGGGGGGGGGGGG","0343756877778876"],
+["a......E....#a....#.#.a.....Xa.......",3,0,"NNNNNNNNNNNNNPPR","8883357977989999"],
+[".E...........a.a#...#...#.#Xa.....#.#",1,0,"LLLLLLLLLLLLLLLL","9999999999999999"],
+["........a.....a.#...#.Xa...a.....E...",3,0,"JJJJJJJJJJJJJJJJ","7897788889899999"],
+[".E.a..#....#...aa.a......#........X..",2,0,"EEEEEEEEEEEEEEEE","0000000011000101"],
+["a...X...a........#.#..E.......#.#....",1,0,"AAAAAAAAAAAAAAAA","0606655675456557"],
+[".....X....#.a...##.##..a..#.a.....E..",1,0,"HHHJJLLLLLLLLLLL","0000000000000121"],
+["#X.#.a....#.....a....a....#......#E.#",1,0,"GGGGGGGGGGGGGGGG","2546878999999999"],
+["..E...........a.a.X.a....#.a..#......",2,0,"FFFFFFFFFFFFFFFF","0456578878787687"],
+["..#X#......a...a............E...#.#..",3,0,"BBBBBBBBBBBBBBBB","1011021122222224"],
+["...#..aE..a....#..a..#....X......#a..",2,0,"FFFFFFFFFFFFFFFF","0000023232322223"],
+[".#.........#a.....#...E..#.aa..X.a.#.",1,0,"FFFFFFFFFFFFFFFF","0577898899899889"],
+["....a.##...............a...#Ea....X..",0,0,"DDDDDDDDDDDDDDDD","0000000001101020"],
+["...##......#a.E...a......#.a....##..X",2,0,"DDDDDDDDDDDDDDDD","5565788878877788"],
+["..a...........#.a#....X....a..#....Ea",0,0,"KMMMMMMMMMMOOOQQ","2898999999999999"],
+[".....#.E#a#a.#............#.......Xa#",3,0,"JJJJJJJJJJJJJJJJ","6797655699999999"],
+["a..#a.a#....a..#X....#.......#...#E..",1,0,"DDDDDDDDDDDDDDDD","8788979879899888"],
+["...aX....a.......#a#a.E..............",1,0,"GGGGIIIIIIKKMMOO","9999999999999999"],
+["..Ea...Xa...a........a.#...#.##.##...",3,0,"HHHHHHHHHHHHHHHH","7466578887788878"],
+["..X#a..#....a....#.#...............E.",0,0,"AAAAAAAAAAAAAAAA","0000000000000010"],
+[".....#.EXa.......##.....#...aa.#.....",2,0,"FFFFFFFFFFFFFFFF","0001233364599999"],
+["#.a........#.......X.....#....a...E.#",1,0,"CCCCCCCCCCCCCCCC","4543453462443343"],
+["..........aa.#..a.#...#.a#...X......E",0,0,"BBBBBBBBBBBBBBBB","0000444446556565"],
+["..#......a....a...X...E#.#a.....##...",0,0,"DDDDDDDDDDDDDDDD","0222242333244574"],
+["...#..##....#...........#...E##a.#.Xa",0,0,"8888888888888888","2333354545345444"],
+[".#...#.E........a............X....a..",2,0,"DDDDDDDDDDDDDDDD","0000001255566789"],
+["#.#.......a...Ea..X...a..a.....#.....",3,0,"BBBBBBBBBBBBBBBB","0010001011121103"],
+["a....#....X....Ea....a.....a...#.....",2,0,"IIIIIIIIIIIIIIII","2102233322132222"],
+["##...a.X.#..#.........E.#a.#.a..a..##",0,0,"DDDDDDDDDDDDDDDD","5565676555556665"],
+[".#......a.............#...X.#E..a...a",0,0,"DDDDDDDDDDDDDDDD","0577875776799999"],
+["E.....a..........X..a#.#.a#......#a.#",1,0,"EEEEEEEEEEEEEEEE","6777788676666877"],
+["#.a....Ea..#......a....X.#..........#",2,0,"GKKKKKKKKKKKKKKK","8366778868888979"],
+["......X#....a..###.###....aa.#....E..",1,0,"AAAAAAAAAAAAAAAA","9788999999999999"],
+["#aX.....E.#.#.a.........#.#......a.a#",2,0,"JJJJJJJJJJJJJJJJ","7878878987888988"],
+["#a.....#.a....E.#...#.a......#....X.#",3,0,"FFFFFFFFFFFFFFFF","0424554665756766"],
+[".....aa.##...aXa...........##.......E",3,0,"FFFFFFFFFFFFFFFF","0010547988889999"],
+["E#......#...a.#.....a..#...#..X.a.a..",2,0,"CCCCCCCCCCCCCCCC","1131444345443433"],
+["#...#.a.E......a.......#...X..a.##...",1,0,"IKKKKKKKMMOOQQSU","3999999999999999"],
+["...........X#......a..a.#..aa.......E",3,0,"IIIIIIIIIIIIIIII","0011121343224543"],
+["..............X.#...#....#a.......Ea.",0,0,"9999999999999999","0000000000000010"],
+["....#..E.X.#......a...a...#..#......#",2,0,"AAAAAAAAAAAAAAAA","0000010100000011"],
+["a....a....aX...E......#..#..#.....#.#",0,0,"7777777777777777","4444233444443355"],
+[".a.E........X.#a..#.........a........",1,0,"JJJJJJJJJJJJJJJJ","0212212222212112"],
+["...#.........X#E..#...#..........#.aa",0,0,"DDDDDDDDDDDDDDDD","0000100010111011"],
+["....a...E...#......X...a#......a..a..",1,0,"EEEEEEEEEEEEEEEE","6242243456666777"],
+["....a#...#...#.a.a..X.E..#.....#.a...",1,0,"JLNPPPRRRRTTTTTV","4688998899999999"],
+[".E.......a....#a......#.........a.X..",2,0,"EEEEEEEEEEEEEEEE","5676654556655665"],
+[".#.a.......#.a.a.a.......##.E..X#.#.#",0,0,"FFFFFFFFFFFFFFFF","8165767999899989"],
+["..Ea.....X.#......#...a..#...........",3,0,"EEEGGIIIIIIIIIII","9999999999999999"],
+[".E......#.#.#.#...a....a#.#...a.....X",3,0,"CCCCCCCCCCCCCCCC","0000002336465754"],
+["...#..X#..........#a.a..a.........E..",1,0,"CCCCCCCCCCCCCCCC","0023224444556566"],
+["#a.#...#.aa#.#..a.#...........X...#E.",1,0,"FFFFFFFFFFFFFFFF","0232472344247999"],
+["..a.a......#...X.a...a...#.......E...",3,0,"GGGGGGGGGGGGGGGG","0113111333446776"],
+["E.....aa....a..X#...#........#..a##.#",2,0,"EEEEEEEEEEEEEEEE","3434333452344243"],
+["....a..aX.#..a......a.....#.......E..",0,0,"DDDDDDDDDDDDDDDD","0000000021211221"],
+["#.......#a.....X........a...a......E#",0,0,"FFFFFFFFFFFFFFFF","0004011213646989"],
+[".......#...#....a.....a.a#..E#...X...",0,0,"DDDDDDDDDDDDDDDD","2322353446467787"],
+[".............a#a....a.....#..E.....X.",0,0,"EEEEEEEEEEEEEEEE","0000000022232242"],
+[".....a....X..##a......##..........Ea.",0,0,"FHHHHHHHHHHHHHHH","0555545465545554"],
+[".#..a..a...#.........E..#....#..X#a..",2,0,"HHHHHHHHHHHHHHHH","6656554665655655"],
+["#.a#a.......#..a#.X.#...#........#E.#",1,0,"NNNNNNNNNNNNNNNN","5334534335345333"],
+["..aa..........X..#.#.a#.a...#....E...",0,0,"HHHHHHHHHHHHHHHH","9999999999999999"],
+["...#a..#.#......#.a.aX...#..a..#....E",3,0,"EEEEEEEEEEEEEEEE","8987888788989889"],
+["...##..a........#.a...#...X...#..aE.#",1,0,"DDDDDDDDDDDDDDDD","0001202554433435"],
+["...a..........X.#.a.#....a...#..a#..E",3,0,"FFFFFFFFFFFFFFFF","0116564568768899"],
+["#....aa.......#a.......a....E..#X...#",0,0,"GGGGGGGGGGGGGGGG","0132347576776777"],
+["..a...a.....#a.......X..#a........E..",1,0,"CCCCCCCCCCCCCCCC","1000500111346768"],
+[".E#......aa...a.a#.#.....X........#..",2,0,"FHHJJJJJJJJJJJJJ","3134334353547767"],
+["..a#X....#.a#...........#a.#..a..#..E",3,0,"CCCCCCCCCCCCCCCC","0120212234456644"],
+["...........a..#..........#..Ea..X....",0,0,"CCCCCCCCCCCCCCCC","0000000000011121"],
+["...E#.#.#..a...a..a.........#.#.#..X.",2,0,"CCCCCCCCCCCCCCCC","0111222231222232"],
+["#.a..a..X..a#........E..#...........#",2,0,"CCCCCCCCCCCCCCCC","4554535459999999"],
+["E....#..#..............aaa..#..#X.a..",2,0,"CCCCCCCCCCCCCCCC","4743244778878898"],
+[".a....##.aa..#.......a.#.X...##....E.",1,0,"JJJJJJJJJJJJJJJJ","3899999999999999"],
+[".Xa..#aa#..........#.........E..#....",0,0,"AAAAAAAAAAAAAAAA","6557889989999999"],
+["a.X.a......a..##a....##............E.",0,0,"CCCCCCCCCCCCCCCC","5557655676879999"],
+["#E...#.#.a...#......a..#.....#a#..X.#",1,0,"GGGGGGGGGGGGGGGG","9999999999999999"],
+["..E............aaX....#.....#a.....a.",2,0,"GGGGGGGGGGGGGGGG","8688778988898999"],
+["......a.........a.a.........E#...#..X",0,0,"FFFFFFFFFFFFFFFF","0000000337678679"],
+["....X..........Ea...##...#......a..#.",0,0,"DDDDDDDDDDDDDDDD","0000332142244323"],
+["#X#..a.a...........a...#...#....a.E..",0,0,"AAAAAAAAAAAAAAAA","0243456437564665"],
+["#.#.X...E..a.##.......#...........a..",2,0,"CCCCCCCCCCCCCCCC","0000000012433343"],
+[".E......#.....#.X#a#....a.....a.a....",1,0,"CCCCCCCCCCCCCCCC","1110212466898999"],
+["a..#...#aa.....a......#.....#X.#.E.#.",3,0,"FFFFFFFFFFFFFFFF","1123377879898999"],
+["..E.......#.#..........a....Xa...a...",3,0,"DDDDDDDDDDDDDDDD","0000000000101010"],
+["E#.#...#....X...a...a.a.......a...#.#",2,0,"FFFFFFFFFFFFFFFF","0122465564657655"],
+["..#..###Ea..............X.a..###..#..",2,0,"9999999999999999","0000202133233212"],
+["..##........a..X.....E......aa...##..",3,0,"FFFHHJJLLLNNPPRT","0076787988899999"],
+["..........X.......#....#.#.a......E.a",0,0,"BBBBBBBBBBBBBBBB","0005455644666456"],
+["........#.....#..#a#..E....X..aa.a#.#",0,0,"CCCCCCCCCCCCCCCC","1354777899999999"],
+["E..a...##...#.X.........#...##aa...a.",1,0,"JJJJJJJJJJJJJJJJ","6666566655545665"],
+["#.......#...aX........E..a..#......a#",1,0,"AAAAAAAAAAAAAAAA","0700899999999999"],
+["#.......X.a...#...a.........E.a.##.a.",0,0,"DDDDDDDDDDDDDDDD","5567588888999999"],
+["....a.##...aX#...o.....#....E##......",0,0,"9999999999999999","0178999999999999"],
+["E.......a....#......o..#.o..a..X.....",1,0,"LLNNNNNNRRRRRTTV","7899999999999999"],
+["a..#...E.#........#...Xo...#..a..#a..",3,0,"FFFFFFFFFFFFFFFF","0002564666897899"],
+["....a.###..X.a..a..o......o.###...E..",1,0,"GGGGGGGGGGGGGGGG","3099999999999999"],
+["....X#.a...#ao..............E...a.#..",3,0,"CCCCCCCCCCCCCCCC","1000001335575565"],
+[".###........a.X..a....E.o......oa##.#",0,0,"BBBBBBBBBBBBBBBB","1604667999999999"],
+["...a.......a..#..#.#..#o.a..Ea.o...X.",3,0,"KKKKKKKKMMMMOOQQ","0000000009546798"],
+["...E...oao#.#...........#.#....a..X..",1,0,"FFFFHHJJPRRTTVVX","5799999999999999"],
+["a...oo.........#.X...#..aa..E........",3,0,"EGGGGGGGGGGGGGGG","9999999999999999"],
+["....#.#..a.a....#...#...a...E..Xoa...",0,0,"LLNNNNNPPPRRRRTT","0010105556889999"],
+[".#.....##a..#.oX...ao..a..#..#.#.E...",0,0,"AAAAAAAAAAAAAAAA","0233445454333554"],
+["#.a....o....o..E#...#X.........a....#",0,0,"HHHHHHHHHHHHHHHH","2474545656565576"],
+[".E..o...a..a....o...aa#..X..#......#.",1,0,"HHHHHHHHHHHHHHHH","3392376768788899"],
+["#.##.oa......#....a.X....a.a.E.......",0,0,"BBBBBBBBBBBBBBBB","1556676566667677"],
+["..o......#..X..E...aoa....a#.........",1,0,"GGGIIKKOOQSSUUWW","0026878989999999"],
+[".o#..#.E..aao.#.......#.....a..#X.#..",3,0,"EEGGIIKKMMOOQQSS","4337657459999999"],
+["..E.o...X..#.a.........#a..#.#..o#a.a",2,0,"JJJJLLLLLLNNPPRR","5787999999999999"],
+["..X..#...........#.#..o.o..a.a.#...E.",1,0,"GGGGGGGGGGGGGGGG","0000100000003132"],
+["X#.#.#.....aa.#E...a..#...o.a..#.#o#.",0,0,"GGGGGGGGGGGGGGGG","3312788799999999"],
+["..#....aE..a.o...#.#...o...a..aX..#..",1,0,"FFFFFFFFFFFFFFFF","0001111112111121"],
+[".E.....o.a.....#...ao#.a#.#...X....a.",2,0,"JJJJJJJJLLNNPPRT","8899899999999999"],
+["..E.a.o..........#.#..X....oaa.......",3,0,"HHHHHHHHHHHHHHHH","0000090000044669"],
+[".o.......#X......a....ao...#.....E...",3,0,"BBDDFFHHJJLLPPTT","7877889777999999"],
+["##E.a......#......o...X.a..#.o.a....#",2,0,"BBBBBBBBBBBBBBBB","0147766789999999"],
+[".......a#oa...#.........###o.E......X",1,0,"LLLLLLLLLLLLLLNN","0121456945889999"],
+[".....a.#X#.................#.#ao..E..",1,0,"DDDDDDDDDDDDDDDD","0001233444374555"],
+["#.#...a.##...##E........#.#.a.X.o....",1,0,"HHHHHHHHHHHHHHHH","3466678566766667"],
+[".......E.#X..#.o...o......aa.#...#a..",3,0,"FFFFFFFFFFFFFFFF","6999999999999999"],
+["..#...X.....a...#...#.E.......ao..#..",0,0,"CCCCCCCCCCCCCCCC","0022102577686676"],
+["........o...#.....a..aE.#.....Xao...a",0,0,"GGGGGGGGGGGGGGGG","6557558676887786"],
+["ao.....X.........#.#..E....a......aa.",0,0,"LLLLLLLLLLLLLLLL","1103631124556678"],
+["X.##....#...........a..o..a.#...o##Ea",0,0,"IKKKMMMOOQQSSUWW","8935453688999999"],
+["...a....a....#..a....a.#.....Xo..E...",0,0,"HHHHHHHHHHHHHHHH","5788888899999999"],
+["a.....X.#..#a.#....o.E#..#..#o.......",3,0,"BBBBBBBBBBBBBBBB","0343433643445433"],
+["a.#..X#E........o###....a..o..#...#..",2,0,"DDDDDDDDDDDDDDDD","4434445334443345"],
+[".....#.a..X..o....ao...a....a..#...E.",3,0,"IIKKKKKKKKKKKKKK","3343112231112566"],
+["...E........oa.#....X#..........a.o..",1,0,"BBBBBBBBBBBBBBBB","0453322324435433"],
+[".....#....#.......Xa.E.o..#..a.#...o.",2,0,"KKKKKKKKKKKKKKKK","9843234333333234"],
+["....o.a.a.#.#...#...#.a.#.#X.......E.",0,0,"JJJJJJJJJJJJJJJJ","0101100010120000"],
+["..a.......#.#oaE.#.#....#.#a..Xa.....",0,0,"HHHHHHHHHHHHHHHH","1102011011112211"],
+["X...a...a.#.#..o.........a..........E",3,0,"HHHHHJJLLNNPPTTV","0000100100266999"],
+[".X.......a.oa..aa#.#.............Eo..",3,0,"GGGGGGGGGGGGGGGG","0454666677988899"],
+[".......#a.X..a...#a#...o.o..E#.....a.",3,0,"JJJJJJJJJJJJJJJJ","8788786778989888"],
+["##............aa..#.oX.....a..a..Eo..",3,0,"GGGGGGGGGGGGGGGG","8657765776667768"],
+["o.#E.......o.....#a#.Xa......a....#..",2,0,"EEEEEEEEEEEEEEEE","0000441656557575"],
+["a........o.......#o#a...#a#aX.......E",3,0,"FFFFFFFFFFFFFFFF","6655555887776677"],
+[".oa.a...Xa........o....#.#a#.......E.",1,0,"CCCCCCCCCCCCCCCC","0000000001001000"],
+["...E......o.....#..a#.....a...oa.X...",2,0,"9999999999999999","0010123244357566"],
+["a..E..a..........#o#aX....a..........",2,0,"EEEEEEEEEEEEEEEE","2156756677789999"],
+["......oa....a.E..#o....a.a.#...#.X...",2,0,"FFFFFFFFFFFFFFFF","0123434365535346"],
+["ao.....E..#.#....#.#..a.a.Xa.........",2,0,"LLLLLLLLLLLLLLLL","0066000000012265"],
+[".aE#.....ao..a....#.......o.X.a..#...",2,0,"JJJJJJJJJJJJJJJJ","0000001001202233"],
+["E.#.o..aX....o##.....##..........a#..",1,0,"HHHHHHHHHHHHHHHH","1213334455434553"],
+[".aa#..o....o....X......a....E....#...",3,0,"DDDDDDDDDDDDDDDD","1004444332553666"],
+["E..#a.....o.a.......a.....X......#...",1,0,"9999999999999999","0001011112121121"],
+["...a...E......a.o.....#X#.#.#..#..o..",3,0,"GGGGGGGGGGGGGGGG","0000020112123322"],
+["..E.....a....aaoa............X#.#.#o#",2,0,"FFFFFFFFFFFFFFFF","9999999999999999"],
+["#.#..........o..oa..a.E#.#.#.....X.#.",0,0,"DDDDDDDDDDDDDDDD","0056566899999999"],
+[".#.....#E.......#..##a.a.o.......Xa..",1,0,"JJJJJJJJJJJJJJJJ","0000022456577989"],
+["..X.....#.a.........o.......#E.....oa",1,0,"DFFFFHHJJLLNNPPR","0445355399999999"],
+["#.#..a...a#.#.E.X#o#....a....o.......",2,0,"FFFFFFFFFFFFFFFF","0000276657678899"],
+["#........a...oao.#.a..##....X.....E#.",0,0,"HHHHHHHHHHHHHHHH","7889989999999999"],
+["....a#...a#X#..o.....o..a...a.......E",0,0,"KKKKKKKKKKKKKKKK","3556443454999999"],
+["E..#...#.X#.#....#o#..#a...a#......a.",1,0,"GGGGGGGGGGGGGGGG","2413223453535345"],
+["...a...E..a..###....X###........oa.o.",3,0,"DDDDDDDDDDDDDDDD","0312237787877686"],
+[".a....o....#a...o........#..aE.a...X.",0,0,"IIIIIIIIIIIIIIII","0080040821336677"],
+[".#.a...X#aa..a.E.......o....#......#.",2,0,"AAAAAAAAAAAAAAAA","3435433343443443"],
+["..#.X..E...o.....a....ao....a#..#....",2,0,"GIIKKMMMMMMMMOOQ","0224599999999999"],
+["..E.#.#X.........#.#.......o.ao.....a",3,0,"HHHHHHHHHHHHHHHH","0023213232667575"],
+["X.....#....##.....aa....##ao..#..a.E.",0,0,"AAAAAAAAAAAAAAAA","5765566576477556"],
+["E..#.......#a..aX.....a..#..o.o..#a..",2,0,"FFFFFFFFFFFFFFFF","0301212114345454"],
+["...#a#.#..o..#..a......#....E#.#a#..X",3,0,"HHHHHHHHHHHHHHHH","9999999999999999"],
+[".......E#.....#.#...#..X........o.a.a",2,0,"CCCCCCCCCCCCCCCC","0621345556666687"],
+["...........#o.E...#a..a...X....#.....",3,0,"FFFFFFFFFFFFFFFF","0052426445534665"],
+["#Xa.....a.....#.#.o#...o..a.#.....E..",1,0,"KKKKMMMMMOOQQSSU","8998999899999999"],
+[".E.....#.Xa......a.........o.#...a..a",3,0,"HHHHHHHHHHHHHHHH","0101432344444768"],
+["#a....a...#...#..a....#...#oX...a.E.#",0,0,"HHHJJJJJJJJJJJJJ","3545665688889999"],
+["..E...a....aa.#.X#o#..#....oa........",3,0,"HHHHHHHHHHHHHHHH","7777778877886877"],
+[".......E.X...oa.#...#...#.#.......a..",3,0,"MMMMMMMMMMMMMMOO","0676557564887899"],
+["..E.a#.#.Xa.o..o....a.....#......#...",3,0,"CCCCCCCCCCCCCCCC","3845556576698879"],
+["aa...#..a...X.........ao.....o.#....E",3,0,"JJLLNNPPPPRRTTVV","0258676889999999"],
+["...#.X.#.....a......o...#.#.E.oa.....",3,0,"BBBBBBBBBBBBBBBB","2183000087788898"],
+[".ao..a...#..X..ao..........#......a.E",0,0,"HHHHHHHHHHHHHHHH","6799999999999999"],
+[".oE..........a..#a..#......X..a.o...a",2,0,"EEEEEEEEEEEEEEEE","3465777765555656"],
+[".#X...o...#o..#a.....E#.a.#..a.....#.",2,0,"IIIIIIIIIIIIIIII","0113223444433444"],
+["..E#.......o#a....#........X...o.##.a",3,0,"GGIIKKMMMMMMOOQQ","0090001022335467"],
+["..X.....#.....#.a#.#.....oa...o.a.E..",1,0,"DDDDDDDDDDDDDDDD","0000000001000001"],
+["#.#E.X......aoa....a.o........#.#....",2,0,"FJJLLPPTTXXbbffj","9999999999999999"],
+["a......X#.#...#.......#a#...Eao.#..o.",0,0,"NNNNNNNNNNNNNNNP","8889898889989999"],
+["a......#aoX......#.#.a.......#...E...",3,0,"NNNNNNNNNNNNNNNN","0013312433342445"],
+["a..#o......a.#.#a.a....X.....#...E...",3,0,"CCCCCCCCCCCCCCCC","3200010000000000"],
+["..X....aE.#.#..oo###a.......a......a.",1,0,"HHHHHHHHHHHHHHHH","5899999999999999"],
+["........##..o.....o..E..#....aaa.a.#X",3,0,"EEEEEEEEEEEEEEEE","0231434668869798"],
+["..#E...##ao..a.....a......X.##.a..#..",1,0,"FFFFFFFFFFFFFFFF","2433334455345443"],
+["..E......#.a#.......X...#..#..o.o...a",3,0,"FFHJLLLLLLLLLLLL","6599999999999999"],
+["...ao#.E.......o.........X.....#a...a",3,0,"GGGGGGGGGGGGGGGG","7877689998999989"],
+["...a..#...oo...E......#...aaXa.......",0,0,"EEEEEEEEEEEEEEEE","0004201123438698"],
+["....a..a.#.#.o.....o....X.#........E.",1,0,"EEEEEEEEEEEEEEEE","0000988956359999"],
+["a.E#o..#X.a......#.#..a......#...#...",2,0,"PPPPRRRRRRTTVVXX","9999999999999999"],
+[".#....a...##o..##aX..#..a........E#..",0,0,"BBBBBBBBBBBBBBBB","9989898999899998"],
+["...E#..a......#.o.....#.o.a.Xa..#....",2,0,"HHHHHHHHHHHHHHHH","3333467889899999"],
+["......oX...#a....a..a.E..#o..........",1,0,"9999999999999999","3343444444545765"],
+["..Ea.o#....a#.#ao...a.#.#.....#..X...",3,0,"FFFFFFFFFFFFFFFF","6688887788888777"],
+["..##........X....#.#.oE...a.ao...##.a",0,0,"FFFFFFFFFFFFFFFF","2451656578999999"],
+[".#..a.o.#.oa..###X........#a.......E.",0,0,"FFFHHHHHHJJLLNNR","5673434338799999"],
+["...aaa#.E.........#a......o....Xo#..#",2,0,"DDDDDDDDDDDDDDDD","0000100010000000"],
+["a.X.....#..o..#.##a##.E..a...o.a.....",1,0,"BBBBBBBBBBBBBBBB","8899999999999999"],
+["#.E.#o.Xa......................a#...#",3,0,"HHHHHHHHHHHHHHHH","0030333354665555"],
+["............a..#a.#..#...o.oXE..aa...",1,0,"DDDDDDDDDDDDDDDD","0001224477999988"],
+["....Xa.......aa.#...#...o..o.......E.",0,0,"FFFFHHHHJJLLNPPR","0000071000199999"],
+["......a.E..#oo.#....a#..X#...a.......",1,0,"FFFFFFFFFFFFFFFF","3277899989889889"],
+["...#..a#......oE...a...#.oa#.#..X#a..",0,0,"FFFFFFFFFFFFFFFF","2435579799988888"],
+["...#..oa.......E.....X.....a...a.#...",1,0,"FFFFFFFFFFFFFFFF","0000012446787989"],
+[".......#a.#....o..X.....a.#a.#.o..E..",1,0,"JJJJJJJJJJJJJJJJ","9998989899989999"],
+[".E...#.a.oa......#.#.a.....o...#.Xa..",3,0,"KKKKKKKKKKKKKKKK","0000116565676577"],
+["aa..o..E..#..#........o#..#.a.X......",3,0,"GGIIKKMMOOQQSSUU","8999999999999999"],
+[".E.....#...#a..ao.....oa.....X#.a.#..",3,0,"KKKKKKKKKKKKKKKK","0023446656999999"],
+["aa.X...#...#o#E........#.#a..#......a",2,0,"HJJJJJJJJJJJJJJJ","0055667899999999"],
+[".....aoa...X..#.......#.............E",0,0,"ACCEEGGGGGGGGGGG","0776466657979999"],
+["X.....a.....#....#.#....#......o..E.a",0,0,"DDDDDDDDDDDDDDDD","0005566556566556"],
+["#.#.......X...a....o....#.#.ao#.#.E..",1,0,"FFFFHHLLLLNNPPRR","1735999999999999"],
+["...o.o....#.#....#.#.aE....aa..X..#.#",1,0,"DFFFFFFFFFFFFFFF","9004579999999999"],
+["#..a..#...o.aX.#..#..#....aa..#o..E.#",1,0,"GGGGGGGGGGGGGGGG","2725579999999999"],
+["..E...aX##.#.....a.o.....#.##........",3,0,"9999999999999999","0013569999999999"],
+[".a..o#.##.....a.........a..X##.#...E.",1,0,"LLLLLLLLLLLLLNNP","0947999999999999"],
+[".......X......#..#.#a.#.o.....a.o.aE.",1,0,"CCEEKKKKKKMMOOQQ","0089999999999999"],
+[".....ao...##.aa..X.#.....#..o....E...",0,0,"CCCCCCCCCCCCCCCC","9999999999999999"],
+["....X..a......#......o#.........oE..a",0,0,"EGGGGGGIIKKMMOOQ","0000011366999999"],
+["..a......a...o...a.##aX.#..........E.",3,0,"MMMMMMMMMMMMMMMM","3899999999999999"],
+["..#a......o#..aX....ao.............E.",1,0,"HHJJLLLLLNNPPRRT","9999999999999999"],
+["....#...a.a.....#X..#E.....oa...#....",0,0,"LLNNNNNNPPPRRTTV","9059999999999999"],
+[".......a.a#.#.Xo.#.#...o..a..#...#.E.",1,0,"EEEEEEEEEEEEEEEE","9999999999999999"],
+["...E#........#.a.o..a..#..a.o.aX#....",2,0,"FFFFFFFFFFFFFFFF","9999999999999999"],
+["..#.....#..#X#......a.E#.#..#..o..#a.",0,0,"DDDDDDDDDDDDDDDD","9999999999999999"],
+["...ao...#X.#..E...a......#..#.......a",3,0,"GIIIIIKKKKKKKKKK","9999999999999999"],
+["ao.....E.#...#.........X...a.........",3,0,"EGGGGIIKKMMOQSUW","0999999999999999"],
+["..a...........###...###...Xo.E.oa....",1,0,"FFFFFFFFFFFFFFFF","0999999999999999"],
+["........a......E....a...#.#...X.o..aa",1,0,"FHHJJLLLNNPPPRRT","0999999999999999"],
+["..........#...a.X..a.o....#.E........",3,0,"9BDDFFHHJJNNNNNP","0099999999999999"],
+["#.#o...E.....oa.X..........a......#.#",3,0,"DDFFFFHHJJLLLLLL","0099999999999999"],
+["X##.o....a..#........E..#...a.....##.",0,0,"EEGIIKKMMMMMOOQQ","0009999999999999"],
+["...o...#a.....ao.....E..X....#.......",2,0,"EEGGIIKKMMOOQSSW","0009999999999999"],
+["...#.a..ao.......#.#.EX.....o....#...",0,0,"KKKKKKMMOOOOQQSS","0000999999999999"],
+[".....m..X..#...a.....a...#.a.E.......",0,0,"JJJJJJJJJJJJJJJJ","0665578576878798"],
+["....#.#....m...E#..a#X...............",2,0,"BBBBBBBBBBBBBBBB","1122221231322222"],
+["..a.....X......##a..##...........Em..",3,1,"HHHHHHHHHHHHHHHH","1001333245455444"],
+["#..........mX...............a....E..#",3,1,"FFFFFFFFFFFFFFFF","0000600011336477"],
+["....#.#X.a.......#.#....#.#m......E..",1,1,"HHJJJJJLLLNNPPRT","0043576778899999"],
+[".....m..#.#....X.....E....#.#.a......",3,0,"FFFFFFFFFFFFFFFF","0002132223325533"],
+[".......E...#............m#...a.aX....",3,1,"AAAAAAAAAAAAAAAA","1223344343345455"],
+["#E#.........a.X.........#.#.m...a...a",2,0,"EEEEEEEEEEEEEEEE","0050210022354577"],
+["....a..X#.#...m.......E...#a#.......a",0,2,"JJJJJJJJJJJJJJJJ","3021912013556789"],
+[".##............m....#.a...X#E..a.###.",0,2,"FFFFFFFFFFFFFFFF","0000372113457799"],
+[".E.##............m...a..X.#..##......",2,3,"AAAAAAAAAAAAAAAA","0001243555545454"],
+["......m.#....a...#.#.X......#....aEa.",0,3,"KKKKKKKKKKKKKKKK","0802043436679899"],
+["#aE...........#......m#X.a...a......#",2,2,"GIIKKKKMMOOQQSSU","9999999999999999"],
+["..E.a.........#a....X.#..a.m.........",2,1,"FFFFFFFFFFFFFFFF","7868778778788777"],
+["#.##...#..#.X...aaa#........m.....#.E",0,1,"BBBBBBBBBBBBBBBB","4247777699999999"],
+["#.#...m....a...........a.X..E........",0,1,"CCCCCCCCCCCCCCCC","0000000000000011"],
+["E.a.........X...#.a.#........a..m....",2,2,"JJJJJJJJJJJJJJJJ","0345554758667798"],
+["E..#...#.....m......a.X......#...#...",2,3,"DDDDDDDDDDDDDDDD","0000102234532444"],
+[".##aX...#.m....#.a...#......#.....##E",0,1,"AAAAAAAAAAAAAAAA","2333423434545555"],
+["#.a..........X....m..a.#.....#.....E.",3,3,"FFHHJJJJJJJJJJJJ","4444455545365555"],
+[".....X.#ma#a.#.........#..#..#.a.E...",0,0,"HHHHHHHHHHHHHHHH","5444584545745767"],
+["..m...#..........X...E........#....aa",2,1,"FFFFFFFFFFFFFFFF","5443334444654546"],
+[".........#.X..E........m...#........a",2,2,"EEEEEEEEEEEEEEEE","0212445676776787"],
+["#....Xm....#...#......E...........aa.",1,2,"DDDDDDDDDDDDDDDD","6666666767766676"],
+["E......a#...X.....ma........#..a.....",1,2,"DDDDDDDDDDDDDDDD","0000001211002111"],
+["............m...X.....#a....#.....E.#",1,0,"BBBBBBBBBBBBBBBB","0612278888899988"],
+["..E....#..............a......#X..a..m",3,3,"IIIIIIIIIIIIIIII","0711121435467678"],
+["...#..X#......#E....m.#...a..#.a.#..a",1,3,"FFFDDDDDDDDDDDDD","4547565878898899"],
+["..#..#.......a.........a....m.X#..#E.",1,3,"DDDDDDDDDDDDDDDD","0000013322111111"],
+["........#.X...#...a...a..#...m.#....E",3,1,"BBBBBBBBBBBBBBBB","2111132233422323"],
+["..##X.#...........#.am.......E#..##.a",0,0,"GGGGGGGGGGGGGGGG","0454878888788988"],
+[".a.....#...X#..a........#...E#.....m.",0,1,"MMMMMMMMMMMMMMMM","5776567779889988"],
+["#E..a#...X......#.m.#..........#....#",1,3,"9999999999999999","1111221022211111"],
+["#...#..#E...............a.X..#a.#..m#",2,2,"BBBBBBBBBBBBBBBB","1324133433353342"],
+["a.a....#...#...E...........###....mX.",1,2,"FFFFFFFFFFFFFFFF","8679667778787686"],
+["....X.a...m.......#...#.....#......E.",0,3,"FFFFFFFFFFFFFFFF","1081200122545477"],
+[".aa.X#..#.....E..#.#....m...#..#.....",3,0,"GGGGGGGGGGGGGGGG","9999999999999999"],
+[".#.....a............X.#.....#E...m#.#",1,2,"BBBBBBBBBBBBBBBB","0060277665677657"],
+["#.E#...#......a....ma..X.....#...#..#",3,2,"EEEEEEEEEEEEEEEE","0232353334424434"],
+[".X..#.##...a...a..ma.........##.#...E",3,2,"EEEEEEEEEEEEEEEE","2234689999999999"],
+["....#.#..a......m............#...#X#E",0,3,"BBBBBBBBBBBBBBBB","0111332234444224"],
+["...#..a#.............m.#...#.E......X",1,0,"HHHHHHHHHHJJLLNN","9798899999999999"],
+[".m....#.#..X...E...a........#.#......",2,1,"DDDDDDDDDDDDDDDD","0323668787989999"],
+["....a.........E.#...#.......X.......m",3,3,"FFFFFFFFFFFFFFFF","0000010000111222"],
+["..m....#.X...#.........#a....#...E..a",0,0,"CEEEEEEEEEEEEEEE","1113443356778766"],
+["..E........#.....a#......#......mX...",3,0,"HJLJLJLJLHHHHHHH","0073001221212214"],
+["X..#..a........#.....aE....#.......m.",1,3,"HHHHHHHHHHHHHHHH","3236677678766676"],
+[".#...#....X..a.....m.aE...........#a.",0,2,"JJJJJJJJJJJJJJJJ","6666767677767879"],
+[".X....#.E...#.m...a..a........#......",1,3,"GGGGGGGGGGGGGGGG","4539434445577999"],
+["#.#......a.....E.#.#.....a.m........X",2,2,"CCCCCCCCCCCCCCCC","0000000011233332"],
+["...Xa.#....#...m..a...a..#....#....E.",1,0,"EEEEEEEEEEEEEEEE","7899999999999999"],
+[".m....aE.#........#...X.#........a...",2,0,"HHHHHHHHHHHHHHHH","0080012244457889"],
+["..#..a.a.#.#..X......m..a#.#.....E#..",3,1,"HFFFFFFFFFFFFFFF","8869899888889998"],
+["....ma#..#.a.....a....E....#..#....X.",0,0,"CCCCCCCCCCCCCCCC","9999999999999998"],
+["#.E........#........X....#......m.a..",3,1,"FFFFFFFFFFFFFFFF","0002147122465758"],
+[".X#.....E................ma.......#..",1,3,"AAAAAAAAAAAAAAAA","0000023263766788"],
+["....a.X....m........aa....##.E.......",0,2,"GGGGGGGGGGGGGGGG","2647767787898799"],
+["###.m..................#a.....X.#E...",0,0,"AAAAAAAAAAAAAAAA","0034346566788999"],
+[".a......#.....#..X....m.#.#a......E..",1,0,"MMMMMMMMMMMMMMMM","1001111110051113"],
+["...E.#........X..#.#a.....m....#.....",2,3,"9999999999999999","0000323655555465"],
+[".....#........a....a.m......a..#.X..E",3,3,"DDDDDDDDDDDDDDDD","5151623466879989"],
+["#..X...a##..#....a....E.#..##......m#",1,2,"HHHHHHHHHHHHHHHH","2501126866777999"],
+["...##.........E#m.a..#........aa##.X.",3,2,"AAAAAAAAAAAAAAAA","3333544466566577"],
+["...X...E.m.........#...#aa...#.......",2,0,"9999999999999999","0011010011111111"],
+["m.......E........#......a#X..#.......",1,1,"FFFFFHHJJJJJJJJJ","0000000012233345"],
+["..a#.#.#m#...#......a....#.......XE..",1,2,"JJJJJJJJJJJJJJJJ","1455476777998989"],
+["....m.#...#.#.XE..a.a...#.#...#..a...",1,1,"EEEEEEEEEEEEEEEE","2278999999999999"],
+["..#.......#.#...#...#X...a#..m...Ea..",3,0,"EEEEEGGGGGGGGGGG","0000089998999988"],
+["#.#.X...#..#.a.a.....m.a.....E..#.#..",1,1,"GGGGGGGGGGGGGGGG","7797679798989999"],
+["#.a#.a......m..E.....#....#........X.",1,3,"JJDDDDDDDDDDDDDD","6675466767776678"],
+["#......E.m.....#a.##...........##X...",3,1,"FFFFFFFFFFFFFFFF","7787999899999999"],
+[".E...#.#.#......aam........#.#a#...X.",1,3,"FFFFFFFFFFFFFFFF","8999999999999999"],
+["...a.......m.#.a.X..............#E...",0,1,"CCCCCCCCCCCCCCCC","0006557657687688"],
+[".m....a...#.X.............#..E.......",0,3,"9999999999999999","0064555563459998"],
+[".......#...a...#.X.m..#......#.#....E",3,3,"CCCCCCCCCCCCCCCC","0000847469899999"],
+[".#.a.X........E.......m............#.",2,2,"BBBBBBBBBBBBBBBB","0112043354546567"],
+["..E...#.#...m...........X...#.#.a..a.",3,0,"BBBBBBBBBBBBBBBB","4344355335444443"],
+["...m.a.......#E........a..#..#..#..X.",2,3,"EEEEEEEEEEEEEEEE","0000012222231233"],
+["...#m..#.......X.#.#........E......a.",0,1,"IIIIIIIIIIIIIIII","0001112112323244"],
+["...#X..#....m.........#.....#Ea.....a",0,2,"CCCCCCCCCCCCCCCC","0898999999999999"],
+["ma.#..##a.....E.X.a..........##..#...",2,2,"DDDDDDDDDDDDDDDD","3351122222588989"],
+["...E............a....m#..X..#.a....#.",1,3,"CCCCCCCCCCCCCCCC","0250000102111111"],
+[".X#..#.#.a..m..........a....E#.#..#..",3,3,"EEEEEEEEEEEEEEEE","1556687899999999"],
+["...am...#X.#..E.#...#....#..#........",3,2,"GIIIIIIKKKKMMOOQ","7789788999999999"],
+["m.E.....a......X#...#.#.a...#..#..a..",2,1,"IKKKKKKKKKKKKKKK","6666667778798989"],
+[".Ea#..a#.a................mX.......#.",3,0,"JJJLLLLLLLLLLNNP","8388878999999999"],
+["......mXE...#........#...a.......#...",1,0,"BBBBBBBBBBBBBBBB","0003313445877887"],
+["....m...X......a...##.E.....a.....a..",1,3,"LLLLLLLLLLLLLLLL","0999999999999999"],
+["....#.m.#a......X....E.aa...#...#....",3,2,"EEEEEEEEEEEEEEEE","9999999999999999"],
+[".....m..#.a..a#....#X.E.....#..a#...#",1,0,"BBBBBBBBBBBBBBBB","5121157546876676"],
+["....X.......a....#m#...a............E",0,0,"CCCCCCCCCCCCCCCC","0000000121210122"],
+["...X.a.E.......#.....#...........ma..",2,2,"FFFFFFFFFFFFFFFF","0102121335344535"],
+[".E.......X...a.#.....#....m...a..a...",3,1,"JJJJJJJJJJJJJJJJ","9322112123222313"],
+["##.................a#E.......m..X.a..",2,1,"BBBBBBBBBBBBBBBB","5455365555654666"],
+[".X..#.#..........m#....a..........E..",1,2,"AAAAAAAAAAAAAAAA","0000352132223213"],
+["..X##.##......ma.#.#......a.a.....E..",0,3,"JLLLNNPPPRRRTTVX","3344665687989999"],
+["#..X#..E..............a.........#..m#",3,2,"FFFFFFFFFFFFFFFF","0020020213122232"],
+["#E......#...#.a.....a.X.#...#...m...#",2,3,"EEEEEEEEEEEEEEEE","5545545466777656"],
+["m......E#...#a...a...a.X#...#........",3,0,"GGGGGGIIKKMMOOQQ","6555669999999999"],
+["##......E..m.....aX.#.............a.#",2,1,"HHHHHHFFFFFFFFFF","0000000009374879"],
+["E.......#.##...mX.......a##.#...a....",2,0,"FFFFFFFFFFFFFFFF","4446456567887878"],
+["...m....E.##aa......a........X.......",2,1,"FFFFFFFFFFFFFFFF","0002002213232122"],
+["###.a.............Xam...#.#..E#.#....",0,1,"BBBBBBBBBBBBBBBB","0347698998899999"],
+[".......a.a...m......X###..#.#E......#",1,1,"DDDDDDDDDDDDDDDD","4233223234222332"],
+[".......E#...#..m........aa#.X.....#.#",2,3,"DDFFFFFFFFFFFFFF","0000400002233343"],
+["#..E......................#X.a....m..",1,0,"AAAAAAAAAAAAAAAA","0000003356555566"],
+["#..a....X..#.....m.......#..E...a...#",3,2,"DDDDDDDDDDDDDDDD","9999899888999899"],
+["........X...###..#.#m.###....E.....a.",1,2,"DDDDDDDDDDDDDDDD","5676666656666677"],
+[".#.X.m..##.#..E...a......#.##......#.",2,3,"9999999999999999","3355778899999999"],
+[".a#......a.m.....X................#E.",0,0,"BBBBBBBBBBBBBBBB","1122101212112343"],
+["X..#.#.....a.#....#...E#...ma....#..#",0,3,"FFFFFFFFFFFFFFFF","0899999999999999"],
+["...#..#....m...E......a....X..#a.#..a",1,3,"FFFHHJJLLNNPPRRT","5778799999999999"],
+["....#.X...#..m.......aE...#....a#....",1,3,"EEEEEEEEEEEEEEEE","7314668787778778"],
+[".a.....##....m.#...X.#E.....##.......",1,1,"EGGEEEEEEEEEEEEE","2999989999999999"],
+[".m..X..a............#........E#..a#.a",0,3,"IIIIIIIIIIIIIIII","3986899998999989"],
+["#.#a..a.E..X...............m......#.#",2,0,"EEEEEEEEEEEEEEEE","0000010011000101"],
+["#..E#................a.......X..#.m.#",2,2,"DDDDDDDDDDDDDDDD","0000134234678888"],
+["..#..#...a..X.#.......#...m..E.#..#..",1,1,"BBDDDDDDDDDDDDDD","0023434534656555"],
+[".....a.E..a...#.aX....#...........m..",2,3,"GGGGGGGGGGGGGGGG","0000010011012122"],
+["......#.................a....m...E#X.",0,0,"CCCCCCCCCCCCCCCC","0000100222433353"],
+["E....#..........a.....a...X...a#...m.",2,1,"DDDDDDDDDDDDDDDD","0063435546565464"],
+[".X......#.............a....a#....mE.a",0,3,"IIIIIIIIIIIIIIII","1097877889999999"],
+[".....X.a#....a#...........a.m#...#..E",3,2,"BBBBBBBBBBBBBBBB","1000000121102111"],
+["..a.....#a.....Ea...#............X..m",2,2,"IIIIIIIIIIIIIIII","7121557676888899"],
+["..E.#.....X....m...a...a.....a..#....",2,2,"DDDDDDDDDDDDDDDD","1359988899999999"],
+[".X#.....E.........#.......am...a..#..",2,0,"GGGGGGGGGGGGGGGG","2348798999999999"],
+[".#.E.#....#..m.......a....#....#.X.#.",2,2,"DDDDDDDDDDDDDDDD","0868879999999999"],
+[".......#.X.....m#...#........#....aEa",0,2,"BDDFFHHJJLLNNPPR","0599999999999999"],
+[".#.....#E....a##.a..X##....m.#..a..#.",1,1,"DDDDDDDDDDDDDDDD","9789989998999989"],
+[".#.X.a..E#m................#.aa....#.",2,1,"BBBBBBBBBBBBBBBB","0110112111011111"],
+[".....a.E.......#m.a..#.............X.",2,1,"AAAAAAAAAAAAAAAA","0000022434444645"],
+["E..###.#....aa.#..ma...X....#...#....",1,3,"AAAAAAAAAAAAAAAA","0005552443435334"],
+[".E........#.#.....X.......a....a.m...",1,2,"CCCCCCCCCCCCCCCC","0002233344523644"],
+["#.m.#............a...E........X.#...#",0,0,"BBBBBBBBBBBBBBBB","0201213333234223"],
+["a..a..........m...#..X........#.#...E",3,1,"GGGGGGGGGGGGGGGG","0221325456765767"],
+["..E#...#.#X..#......a....a.....#.m...",2,3,"BBBBBBBBBBBBBBBB","0000000000100110"],
+[".#.....a#...X.mE..aa........#......#.",1,0,"AAAAAAAAAAAAAAAA","4344366555755656"],
+["#.#..m....#.#..E.#.#X........a.......",0,0,"EEEEEEEEEEEEEEEE","3322183546558788"],
+[".a...X..#.......m....E......#..a..a..",0,0,"IIIIIIIIIIIIIIII","3434364656666668"],
+[".aXa.......m#....###....#....E.......",1,2,"FFHHHHHHHHHHHHHH","1075685678967788"],
+["#..E....#....a...#.#..a.a...#X...m..#",1,3,"HHHHHHHHHHHHHHHH","7000002144469999"],
+["....#..#...a#.........X.#am..#..#.E..",1,3,"DDDDDDDDDDDDDDDD","5567565465566566"],
+["..m.##..X......a..#..E...#...#..#....",2,0,"GGEEEEEEEEEEEEEE","7789999999999999"],
+[".#.......m....#.a....E#.........Xa.#.",3,1,"DDDDDDDDDDDDDDDD","9999999999999999"],
+["...E.......#.m......X..a.#...........",1,2,"DDDDDDDDDDDDDDDD","0000000000011000"],
+["...#..m#.......E##.##......a.....X...",0,2,"CCCCCCCCCCCCCCCC","0000021211221112"],
+["..#....E.a...#....m.a.a........X.....",3,2,"HHHHHHHHHHHHHHHH","2621233466756778"],
+[".#.#...E#.X..........m#....###.....aa",3,0,"FFFFFFFFFFFFFFFF","0233143335444445"],
+["#.##...#...X......a...m#...#......E..",0,0,"AAAAAAAAAAAAAAAA","1001031153334332"],
+[".X........#.#a.m....a............E...",3,3,"CCCCCCCCCCCCCCCC","0000000002212121"],
+["..m.........#.XE#...#...#...a..o.....",2,1,"KMMMMMMOOSSSSSSU","9999999999999999"],
+["...E...##..o..#..#.#X.#...o.##a....m.",2,0,"BBBBBBBBBBBBBBBB","0000100101000011"],
+[".a...m#.E......#.....#....X...#.oa...",1,1,"DDDDDDDDDDDDDDDD","4356353334244452"],
+["E......#.....a#X.#.#..#om..o.#.a.....",1,1,"GGGGGGGGGGGGGGGG","0124445556554445"],
+["..#.a....oom..E.......X...#......a.#.",2,3,"JJJJJHHHHHHHHHHH","0003225332235433"],
+["E#.....##....oaXm.a.a.......##.....#.",2,3,"EEGGGGIIKKMMOOQQ","0000119999999999"],
+[".oa.o...##..a.mX.....#.#.....E.......",1,1,"GGGGGGGGGGGGGGGG","0100032334334435"],
+[".a.#a.......#..#o....#E.#......X.#..m",1,1,"FFFFFFFFFFFFFFFF","0001012334544335"],
+["X.E#...#.a..o.m..#.#.........#...#.a.",2,1,"LLLLLLLLLLLLLNNP","2030321210468999"],
+["E...a.#..a..a..#X#.#.#.....o..#.m....",1,0,"HHHHHHJJJJJJJJJJ","5565747666566856"],
+[".oa......#...#.E#...#.......X.m....a.",2,0,"KKKKKKMMOOQQSSUU","0000014456589999"],
+["#oXE......#.m....#.#.a....#...o..a.a#",2,2,"HHHHHHHHHHHHHHHH","3578887788879888"],
+[".#...o..E.###...oa...X.......#a..#a.m",1,3,"CCCCCCCCCCCCCCCC","0110000000100110"],
+[".##Xam#............a..Eao.....#...#.#",0,2,"BBBBBBBBBBBBBBBB","1132444555656766"],
+["..#m..oa#X......#...#.......#.....#.E",0,3,"CCCCCCCCCCCCCCCC","2323342221122132"],
+[".E..a.o...#o...#...#aa........X...m..",1,3,"JJJNNPPPPRRTTTVX","0223333667797899"],
+["..E..#.#....X#.ao..a...#...o.#m#...a.",3,0,"HHHHHHHHHHHHHHHH","0000000112201110"],
+["..#.m#a...o...E.#...#..........#.X#..",2,1,"LNNNNNNNNNNNNNNN","9987999999999999"],
+[".......m#.....#..X....o.#.#a..ao...E.",1,1,"JJJJJJJJJLLLLNNP","0000244333343899"],
+["..X.#.#...#.#...oa....E.o.m....a.a.#.",0,1,"HHHHHHHHHHHHHHHH","0045665646654665"],
+["..E#a.a.....#..X.###..m.#..o.....#..a",3,1,"KKKKKKKKKKKKKKKK","2022212334333264"],
+[".E.............a..o...X......#.#o#am.",1,3,"IIIIIIKKMMOOQQSS","0143888999899999"],
+[".....#o#.#.a..a......X..m..#.#.#...E.",1,0,"FFFFFFFFFFFFFFFF","7445667877888898"],
+["m.#.............#.o.#.E.o.X...a...#..",1,3,"FFFFFFFFFFFFFFFF","2323232121216678"],
+["E.#o.#.X#.o.....a....a..m..a#..#..#..",2,2,"DDDDDDDDDDDDDDDD","6656555576456666"],
+["aa.....m#...o.#.#.#a#...X...........E",0,3,"BBBBBBBBBBBBBBBB","4344443456545564"],
+["....a.#.ao....#X.m.o..#.....E.#......",0,3,"CCCCCCCCCCCCCCCC","7866677666767677"],
+["....#........am..#.#..E....o...X#.a..",0,0,"HHHHHHHHHHHHHHHH","8978998989779987"],
+[".a....am...X..a....o....###..E.......",0,2,"GGGGGGGGGGGGGGGG","1222436333445454"],
+["..a...o.#..#..#..mo..E#..#..#..X.....",3,0,"CCCCCCCCCCCCCCCC","0000020134353424"],
+[".a.E........##.......m.##..o...X.aa..",1,0,"HHHHHHHHHHHHHHHH","6767665667666776"],
+[".....m#.#......ao#.#o.X.a..a#.#...E..",1,3,"LLLLLNNRRTVVXbbf","9999999999999999"],
+[".m..#........o.E...a.a..X...#...##o..",0,2,"EEEEEGGIIIIIIIII","9665588999999999"],
+["..E#.....o.#...#...X.#...#....o.m#.a.",3,2,"CCCCCCCCCCCCCCCC","0000000001100001"],
+["X......a.m#.#.....oa....#a#.E........",0,0,"LLLLNNNNNNPPRRTT","0011225356778999"],
+["o...#.a....X...o....maa......E.#..#..",1,3,"GGGGGGGGGGGGGGGG","0343454668789799"],
+["....aX....#.#...oa...mE.o............",1,0,"FFFFFFFFFFFFFFFF","2231224333434433"],
+["E..#.#.....a#.#.a.oa..#.#...X..#m#...",1,0,"NNNNNNNLLLLLLLLL","0000000000111101"],
+[".....a..E....m...#..ao...#.X..o....a.",2,3,"KKKKKKKKKKKKKKKK","3458777898897889"],
+["#......o.Xo.....#a...E....a..#...m.#.",0,0,"BBBBBBBBBBBBBBBB","0102122111112211"],
+[".#.o.....a#.X.m.a.o.......#......E.#.",3,3,"FFFFFFFFFFFFFFFF","0083336599999999"],
+["..a..#...a.#.#.....X.E.#o#.....#...m.",2,1,"JJJJJJJJJJJJJJJJ","6665565766556557"],
+[".#..oa.mE.X........##.o..a.##.a......",2,1,"DDDDDDDDDDDDDDDD","8899999999999999"],
+["..a...o..o..#a.#.#.#.a..#.m.......E.X",0,1,"JJJJJJJJLLLLNNPP","0344229444479999"],
+["E..a.#.#....o.#....m..#.a.o..#.#...X.",1,3,"GGGGGGGGGGGGGGGG","0023206245589998"],
+[".a.........#.Xoa.#a...m..o.........#E",0,3,"IIIIIIIIIIIIIIII","1011121201123334"],
+["#.#a.o...aX.....#...#m.o.....E.......",1,0,"FFFFFFFFFFFFFFFF","3202233323342242"],
+["#....m.##a.X...#....a#....oa##..o..E#",0,1,"DDDDDDDDDDDDDDDD","1123322121222323"],
+[".o.#.#a.m....o..............aE.a.X...",0,0,"JJJJJJJJJJJJJJJJ","5233544556687567"],
+[".ma.#.o.a.....XE.#.#............#.o..",1,2,"IIKKKKMMOOQQSSUU","2599999999999999"],
+["aE...........o.....aa..#..X#..m....o.",2,3,"EGGIIIIIKKMMQQSY","7699999999999999"],
+["#E..ao....#......###....m.#........X#",1,0,"DDFFPPPPPPRRTVVZ","0001010232999999"],
+["....#..#ao....#.a.....#.m...E#o.#X...",0,0,"FFFFFHHHHJJLLNNj","6678999999999999"],
+["..a....###....E............###a.oX.m.",2,3,"HHHHHHHHHHHHHHHH","6565667676677466"],
+[".a..m#.#..a...X#.....#....o.E#.#a..o.",3,0,"FFFFFFFFFFFFFFFF","1648777686867869"],
+["a.a.....#.X...E..#o#........#..m...o.",2,2,"DDDDDDDDDDDDDDDD","9887797788887888"],
+["..am...#a......oX...........E#...a...",0,2,"HHHHHHHHHHHHHHHH","0000001000000010"],
+["#.........#oam...###..X...#.....o..E#",3,3,"KKKKKKKKKKMMOOQQ","0100093665989999"],
+["#.#......m.#.X...o.a...#..a#....a..E.",3,2,"FFFFFFFFFFFFFFFF","0122222012111111"],
+["....##oa...#.o#...m...#..#..a..##X..E",3,3,"HHHHHHHHHHHHHHHH","0114432334423344"],
+["#.aX#ao..m#....#.#..........#.o..E...",0,2,"HHHHLLLLLLPPTTVV","7878889999999999"],
+["#.#....E.oa....#.....#.oa...Xa.m..#.#",2,0,"FFDDDDDDDDDDDDDD","4556677889888898"],
+[".E.ao...#...........X......m##.......",1,3,"EEEEEEEEEEEEEEEE","0012425333664766"],
+["...#..m##.....#..ao.....o...EX.a..###",0,1,"DDDDDDDDDDDDDDDD","0002132457799999"],
+["E.....oa#............m......#....X...",2,1,"FDFDDDDDDDDDDDDD","0311346654667865"],
+["#.#m....a......oXa...o.............E.",0,0,"AAAAAAAAAAAAAAAA","9987665767787888"],
+[".m#....E.X..o..#..#.o#...a.a......#..",2,2,"IIIIGIIKKKKKKKKK","0001545664465555"],
+["...#Xa.#..m..................a.o...E.",1,2,"DDDDDDDDDDDDDDDD","1315355778798899"],
+[".........#...#E.a.o.o.#.....#..Xm.#.#",2,3,"DDDDDDDDDDDDDDDD","0001111111112111"],
+["....o..X.m..##.a.......##a.a.....oE..",1,2,"JJJJJJJJJJJJJJJJ","6564657675566656"],
+["..Ea...#.o.......o.......a...#.....mX",2,0,"BBBBBBBBBBBBBBBB","0000000121102102"],
+["#.#....Eam...a..a#.#...o.X........#.#",3,1,"EGGIKKKKKIIIIIII","6656666656556546"],
+["......X.E....#.......o.#a...a..oa..m.",1,1,"GGGGGGGGGGGGGGGG","1223455645665657"],
+[".#X.......a.#.....o...E.#...m.....o#.",0,3,"DDDDDDDDDDDDDDDD","0122132122111112"],
+[".##..#X....#.oa...a...E..#.a.m.#..##o",0,3,"GGGGGGGGGGGGGGGG","2656867777766687"],
+[".E...a.o.......#.X..m...a#a...o..#...",3,2,"DDDDDDDDDDDDDDDD","0076688679888888"],
+[".a.E...a....#.##....o##.#a......X..m.",2,2,"GGGGGGGGGGGGGGGG","0045436665756675"],
+["....#.#.....o.a..m.......#....X...aE.",1,2,"JJJJJJJJJJLLNNPP","9967889999999999"],
+["..oXa..E...a.....##o......a..m.......",2,3,"BBBBBBBBBBBBBBBB","0000215748678899"],
+[".X.....E.o.a....#.m.#aa.#.#..........",2,1,"OOOOOOOOOOOOOOOO","0036989988999999"],
+[".E#..#.a..oao...#...#...m......#..#.X",3,1,"KKKKKKKMMOOUUWWY","9999999999999999"],
+["..........a.X..#.#.#.#....o...m..E..a",0,1,"DDDDDDDDDDDDDDDD","0000000010000000"],
+["..##..aX...#..E..m.a...o.#...a...##..",2,1,"FFFFFFFFFFFFFFFF","0004999999999999"],
+["#o...ma..#.##..X.o...E..##.#........#",3,1,"JJJJJJLLRRRRTTVV","0000656599999999"],
+["...E........X.....o.o.#.#.#.#.....am.",2,2,"BBBBBBBBBBBBBBBB","0000003575666567"],
+[".....X..#.a..##.oao.#...#...Em..#.a..",3,0,"DDDDDDDDDDDDDDDD","9979989999999999"],
+[".m..X.......a..a.#.#.............Eao.",0,2,"KMMMMMMKOMQOQQUU","9999999999999999"],
+["..m#.........a.#.....#.o.....aa..#X.E",0,1,"HHHHHHHHHHHHHHHH","0000134357779899"],
+[".##.......#...Ea....o.m.a.#...X..a##.",3,1,"GGGGGGGGGGGGGGGG","1013456789999999"],
+["..E..........#X...a....#.........m.oa",3,3,"HHHHHJJLLNNPPRRT","6568999999999999"],
+["...Ea#........a....#....#.Xo.am......",2,0,"LNNNNNNNNNNNNNNN","2999999999999999"],
+["...#.Xm.a....#...oa....#.......o.#..E",3,1,"NNNRNTNVRXTZVdXj","9999999999999999"],
+["#.#.o.aXa......E.###m..o.....#...#...",2,0,"GGGMMMMOOQQSSUUW","0309999999999999"],
+[".oa.....#.mo..#....a....###.E..X..#.#",3,0,"FFFFFFFFFFFFFFFF","0001000000000000"],
+["...E.o........o.#a#.#........#X#m#...",1,0,"CCCCCCCCCCCCCCCC","0009000199999999"],
+[".......a....ao#.......#...mX.a.....E.",3,1,"HHHFFFFFFFFFFFFF","9999999999999999"],
+[".E........#a................omo..#X..",3,2,"CCCCCCCCCCCCCCCC","0000049999999999"],
+["#......E...#..a......oX.a#.m........#",3,3,"FJJJJJJJJJJJJJJJ","9999999999999999"],
+["..a.#..#.............oam...o.#..#X..E",3,2,"LLLLLLLLLLLNNNNN","9999999999999999"],
+[".X..o..........E.........#m.#a.....oa",1,0,"JLLLJJJJLLNNNPPR","9999999999999999"],
+["..#...a.E.m.#.....#a.X..#a....o..o#..",2,2,"KQQQQQQQQQSSUUWW","9999999999999999"],
+["......a...a.#m.E.......X#o.........oa",0,3,"HHHHHHHHHHHHHHHH","0000000000000000"],
+["...a.a..ao..#o........X.#...E..m.....",3,0,"BBBBBBBBBBBBBBBB","0000000000000000"],
+["....a...a...#.mo..#..............EX..",0,2,"HHHHHHHHHHHHHHHH","0000000000000000"],
+["..Xa.....o.##.#..#............m....E.",1,2,"EEEEEEEEEEEEEEEE","0000000000000000"],
+["#.###.##...m...E.......a...X.#..o#oaa",0,1,"FFFFFFFFFFFFFFFF","0000000000000000"],
+["o.m.....X#a..#...o...............E.#.",3,0,"9999999999999999","0000000000000000"],
+[".............X....#o.a.m.......o.#E..",1,1,"AAAAAAAAAAAAAAAA","0000000000000000"],
+["oE....o..m.......#.#a.............X..",1,1,"CCCCCCCCCCCCCCCC","0000000000000000"],
+["#..a....a...m.#.o.X...#.o........E..#",0,0,"FFFFFFFFFFFFFFFF","0000000000000000"],
+[".X............##....a##..........asEa",0,0,"DDDDDDDDDDDDDDDD","0155346776778799"],
+["..#...#.a.....a.....s.E.....a.#..a#.X",1,0,"FFFFFFFFFFFFFFFF","0004565665665563"],
+[".aE.#....Xs...#....a..#....a....#....",2,0,"EEEEGGIIIIIIIIII","0555656766656677"],
+["...E.........aas#..aX....#...#.......",1,0,"9999999999999999","0000100000000000"],
+[".a#....a........a..........Xs.a...#E.",1,0,"HHHHHHHHHHHHHHHH","2235244457566656"],
+["..aa.a.Es........X......#a#..........",2,0,"GGGGGGGGGGGGGGGG","0210423323323342"],
+["E...a..##X.#..s.a.......a#..##.......",1,0,"8888888888888888","0000011111122233"],
+["#.E.a...##.....#..s..#X....##.aa...a#",2,0,"DDDDDDDDDDDDDDDD","7887798999898898"],
+["........a........aX..E.#..a#....s.a..",0,0,"IIIIIIIIIIIIIIII","8876788787778988"],
+["......a..#....E.........a....a.#...Xs",2,0,"EEEEEEEEEEEEEEEE","0125335665655666"],
+["aaa....X................a..sE.#.#....",0,0,"DDDDDDDDDDDDDDDD","0301344455655554"],
+[".#.#....a...a..E.s.........X.....#.#.",2,0,"BBDDDDDDDDDDDDDD","0009999999999999"],
+["s.#X....#.#a.a....#.....#.a##.....E..",1,0,"BBBBBBBBBBBBBBBB","0435456464456756"],
+["...#.a.a.a..X.........E........a.#..s",1,0,"FFFFFFFFFFFFFFFF","0000000000000101"],
+[".a.E.#...#..a..a........aX.#...#s....",1,0,"EEEEEEEEEEEEEEEE","9999999999999999"],
+["#s.a.aX...#........a.a....#........E#",0,0,"FFFFFFFFFFFFFFFF","0000102223446687"],
+[".E#a.......#.s...#..........#..aX#a..",2,0,"BBBBBBBBBBBBBBBB","3444437676647655"],
+["..a....#a..Xa.........a......#....E.s",0,0,"EEEEEEEEEEEEEEEE","0100110111012011"],
+["a.aE...X..#................s.......#.",2,0,"BBBBBBBBBBBBBBBB","0000055188888878"],
+["....X#...#....E...a...s..a...a....a..",2,0,"EEEEEEEEEEEEEEEE","0002000012232132"],
+["...X........#a#...s...#.#...aE.......",0,0,"FFFFFFFFFFFFFFFF","0100111100101110"],
+["...a..X....a.a..#....s.#...........Ea",0,0,"HHJJLLLLLLNNNNNN","3699999999999999"],
+["..E....a....a.#......X#......a..a...s",3,0,"IIIIIIIIIIIIIIII","0121453344332334"],
+["a..X....#.aa.....#.#.a......#E.....s.",1,0,"HHHHHHHHHHHHHHHH","4439344424345457"],
+["#...Xa...a......#...#.a..s..E.......#",3,0,"CCCCCCCCCCCCCCCC","0000011101344544"],
+["..E..#........#..a...a#s.a....X#.....",3,0,"EEEEEEEEEEEEEEEE","1221121122324323"],
+["..aa......s.#......a....#..X......aE.",0,0,"LLNNNNNNNNNNNNPP","0178889899899988"],
+["a...a.a...#.#....X...E.......s.....#.",3,0,"BBBBBBBBBBBBBBBB","0788979879899887"],
+[".......E.a.a.........aX#.#s#.#...#...",2,0,"BBBBBBBBBBBBBBBB","0231323333442122"],
+["X##...#.....a..Ea.............#s..##.",2,0,"AAAAAAAAAAAAAAAA","0003323444435435"],
+["...Xs.#.........a#.#.E........#....a.",2,0,"CCCCCCCCCCCCCCCC","0343345564445466"],
+["a..X.......a.a...#.#.a#.s...#..#...E.",1,0,"EEEEEEEEEEEEEEEE","5444688888889888"],
+["a.X#...E.#.a...............#..a.s#...",2,0,"DDDDDDDDDDDDDDDD","2263226767777668"],
+["#E##...#............aa#s...a#......X.",2,0,"BBBBBBBBBBBBBBBB","6275778878778788"],
+[".E.##.........Xa.s...a...aa.....##...",1,0,"GGGGGGGGGGGGGGGG","0500000001000000"],
+[".a........#s.......a.E#a......X#..#..",0,0,"FFFFFFFFFFFFFFFF","0002000000000110"],
+["X.a#...#......Ea.....a..s.....#.#....",3,0,"JJJJJJJJJJJJJJJJ","0000110000001111"],
+[".......E...#...a#...#....#aa..sa.X...",2,0,"HHHHHHHHHHHHHHHH","0000889888899899"],
+["......#.E..s...#....X#...aa...#.....a",1,0,"BBBBBBBBBBBBBBBB","0656756678779675"],
+[".##..X.aE........a............s...##.",2,0,"9999999999999999","0000000000123333"],
+["#.#..X.........E.....a.#.as#......a..",1,0,"GGGGGGGGGGGGGGGG","0021441333324343"],
+[".......#.#.s...Ea....a...aa..#.....X.",2,0,"DDDDDDDDDDDDDDDD","1300022011112111"],
+[".......#....a.#E.###..#.....a#..sX...",1,0,"AAAAAAAAAAAAAAAA","4434233323553545"],
+["#....s..E...................aa..a.X.#",2,0,"HHHHHHHHHHHHHHHH","0900000112111121"],
+["X.......#..s..#a.#.#..aa.....a.....E.",0,0,"AAAAAAAAAAAAAAAA","1010121211212112"],
+["s....#.......a.........a....E.a#a..X.",3,0,"GGGGGGGGGGGGGGGG","1545877686768888"],
+["..a....XE......##.#.##...s.........a.",1,0,"HHHHHHHHHHHHHHHH","0001111133222232"],
+["#.#X...#a.a#...Ea.......a#...#s...#.#",2,0,"AAEGGGGGGGGGGGGG","1137766666676676"],
+["E.X#......#.aa#.......#..s#......#...",2,0,"7777777777777777","0354566435555646"],
+["..aE......#......a........a.s.#a..X..",2,0,"FFFFFFFFFFFFFFFF","4734465686888778"],
+["X.E.#..##.....s........a....##a.#....",2,0,"FFFFFFFFFFFFFFFF","0225364567667667"],
+[".a.sXa........#a.#.#..#...a.......E..",1,0,"GGGGGGGGGGGGGGGG","8595555789899999"],
+["....a..E..X...#a....a.#..a........s..",3,0,"FFFFFFFFFFFFFFFF","5544655665555656"],
+[".#.....E#.....a.......aa.a..#.s....#X",3,0,"HHHHHHHHHHHHHHHH","6300001356679999"],
+[".a........#X....s....E..a.#.a....a...",3,0,"JJJJJJJLLLLLLLLL","1767575746856575"],
+["X#....a.s....#...#.#.E.#.......a...#.",2,0,"CCCCCCCCCCCCCCCC","7586767667667766"],
+["..E...a.aa.#.#......X..#.#a.........s",3,0,"HHHHJJJLLLLLLLLL","9999999999999999"],
+["......a..X.#.#..sa.....#.#........E..",0,0,"AAAAAAAAAAAAAAAA","0032455654475765"],
+["sX.....a#.a...#.......E#.#.#....a....",0,0,"GGGGGGGGGGGGGGGG","0030122667899999"],
+["a...a..Ea...#.#.##.a........X...s#...",3,0,"HHHHHHHHHHHHHHHH","1078788987888789"],
+[".....aa......s.###.###...a...E.a...X.",0,0,"EEEEEEEEEEEEEEEE","4699999999999999"],
+[".X.....a........#.a.#.#.....##s..#..E",0,0,"AAAAAAAAAAAAAAAA","3354657867568887"],
+["s..........##..a...a....##..E..Xa....",0,0,"FFFFFFFFFFFFFFFF","0000621223334444"],
+["...a..........E#X....##.....#...as..a",3,0,"FFFFFFFFFFFFFFFF","0000000001102213"],
+["s....#X....aa#..#...#..#.a...E.#.a...",1,0,"CCCCCCCCCCCCCCCC","2344452499999999"],
+["..#a..##..a....a........X...s##...#E.",1,0,"EEEEEEEEEEEEEEEE","2011323334323323"],
+["a....aa.........a....#.#..X...s...E..",1,0,"FFFFFFFFFFFFFFFF","3244443544555645"],
+["....a...a....asE...X...#.#........a..",1,0,"LLLLNNNNNNNNNNPP","1899999999999998"],
+["X.aEa.a#...s.#.........#.a...#.......",2,0,"DDDDDDDDDDDDDDDD","8999899999989899"],
+["E#.....a#......a.....s......#.a..X.#.",2,0,"HHHHHHHHHHHHHHHH","6435547665667889"],
+["....a...#.a...#.#..X#......a......sE.",1,0,"DDDDDDDDDDDDDDDD","0567665556465656"],
+[".#.#..s.E.#..aa....#a...#.....#.X....",2,0,"CCCCCCCCCCCCCCCC","5445363443444554"],
+["#.#.a...a..X.......s...#..a#.E......a",1,0,"GGGGGGGGGGGGGGGG","7123332233334212"],
+[".a..a.#...........s......a.X.E#.....a",0,0,"GGGGGGGGGGGGGGGG","9698899889898999"],
+["..a#a..#a......E##.##s............X.a",2,0,"OOOOOOOOOOOQQQQQ","0356655777877987"],
+[".as........#.....a....a..#..EX.......",0,0,"FFFFFFFFFFFFFFFF","0000600000001122"],
+["a....#.E.a.a..........a...s...X#.....",2,0,"IIIIIIIIIIIIIIII","1144246977888878"],
+[".#....s#.a#.a....#.#a.E.a.#.X#.....#.",0,0,"DDDDDDDDDDDDDDDD","0000101111211031"],
+["..aE...#.#........s...Xa...#.#......a",1,0,"FFFFFFFFFFFFFFFF","0011321112201202"],
+[".s..X..#....a.....#..aE......#.a.....",1,0,"EEEEEEEEEEEEEEEE","0042277788899998"],
+[".E.o..o....a....#.aa#.X#.a.#........s",1,0,"EEEEEEEEEEEEEEEE","3345333333234324"],
+["...#a....o.s.##...#.aa##X......o.#..E",3,0,"FFFFFFFFFFFFFFFF","4499999999999999"],
+["..sX...##.a.o..E#.#a#.......##.a.....",2,0,"CCCCCCCCCCCCCCCC","0010233544444435"],
+["..#a....#o.s......#..Ea.....#..a.X#o.",0,0,"GGGGGGGGGGGGGGGG","7688878786444323"],
+["..#..a..X.....E#s......a.a.oa....#..o",3,0,"HJJLLNNNNNNNNNNN","0343334344342334"],
+["o.#......sX..#...#..oaE.#.....a.a.a..",1,0,"FFFFFFFFFFFFFFFF","0000100001001010"],
+["..........X.#..s........#o..Eoa...a..",3,0,"BBBBBBBBBBBBBBBB","8099889999998999"],
+[".....o..#.a#.##..a.o.E##.#s.#.......X",3,0,"CCCCCCCCCCCCCCCC","0999999999999999"],
+["..E.....s.#.#a..a...o.#.#.#.#.X..a..o",2,0,"GGGGGGGGGGGGGGGG","1101010111212100"],
+["a...o..##.s..o.#....X#....a.##.....E.",3,0,"GGGGGGGGGGGGGGGG","5333335546635556"],
+["#.......#......a.a...a.o....#.aXsE..#",0,0,"FFFFFFFFFFFFFFFF","4566565555576666"],
+["..E#.......o.....#.#a..s..o.a..X.#...",3,0,"BBBBBBBBBBBBBBBB","0035453435343323"],
+["..X#.a#......oao........a..a..#..#.sE",0,0,"HHHHHHHHHHHHHHHH","3056556567556666"],
+["#E#....a..a..o.....a..s....a...o..#X#",2,0,"FFFFFFFFFFFFFFFF","0000012046666546"],
+[".#o..s..#......a.a.....oa...E.#...X..",3,0,"FHHJJJJJJJJJJJJJ","9999999999999999"],
+["........ao#.#....#X#.E....as........a",0,0,"KKKKKKKKKKKKKKKK","5775667676666576"],
+[".......a..#o#...o.a.aaE.#s#.X.....#.#",0,0,"DDDDDDDDDDDDDDDD","0010020245999999"],
+["..s#...##..a..#ao........aaX.E#.#....",0,0,"AAAAAAAAAAAAAAAA","2567676777677766"],
+[".s..#.....X........a..E..o..a..a#.a..",1,0,"FFFFFFFFFFFFFFFF","7667778888898898"],
+[".#...#.a..#Xo......a..E..o#s...#...#.",1,0,"CCEEEEEEEEEEEEEE","3434354333354455"],
+["#...s...o.......aa....X.o...E......a#",3,0,"DDDDDDDDDDDDDDDD","3224533555575456"],
+["a....a....X....#.#.#a#E....o....s....",1,0,"DDDDDDDDDDDDDDDD","0322223365465556"],
+["...a.a..#.....#.a.....so.X...a.o...E.",3,0,"HHHHHHHHHHHHHHHH","9746344611111111"],
+["....#...#...#aXao.s..#.......E....a..",0,0,"FJJJJJJJJJJJJJJJ","0655766556776667"],
+["a.aa.........oX#.....#.......E..s....",1,0,"DDDDDDDDDDDDDDDD","0002110101122112"],
+["X.a#.a..##..os..#.a.#...o..##E...#..a",0,0,"FFFFFFFFFFFFFFFF","8678544244434242"],
+["....a.#..aa....#...s.#o.ao....#..E.X.",0,0,"EEEEEEEEEEEEEEEE","0113223422333323"],
+[".E....oa.a.......#.#.o.......a...X.s.",2,0,"GIIIIIIIIIIIIIII","0103000228879889"],
+["ao......E.......o.asa.#.....#Xa...#.#",2,0,"HHHHHHHHHHHHHHHH","8849897877887988"],
+["E.#...o..a...a...a...X.........o.s#.a",1,0,"IIIIIIIIIIIIIIII","2110111210121101"],
+["..E.a.#.......o....X.a..so....#a.....",3,0,"EEEEEEEEEEEEEEEE","6555354544557555"],
+[".s.....aE....a....Xo.....#.a...#.a.#.",2,0,"FFFFFFFFFFFFFFFF","8375266456654676"],
+[".#.a.#..a.o.Xo.E............s.....a..",2,0,"IIIIIKKMMOOOOOOO","3325474444699899"],
+[".........#X.a..a....#..a..o...s.aE..#",0,0,"FFFFFFFFFFFFFFFF","7656754665767756"],
+[".E....o..o......sa...a.#a..#X..#.....",1,0,"CCCCCCCCCCCCCCCC","0222132233324334"],
+["a...o..Ea.......#X......#...a..a...s#",2,0,"MMMMMMMMMMMMMMMM","0001121112111222"],
+["s....oa........o#.X.#..a.a....a..E...",3,0,"DDDDDDDDDDDDDDDD","5554688877879779"],
+["..#X...a#.....a.......E.....#o..oa#.s",0,0,"JJJJJJJJJJJJJJJJ","1011300000000000"],
+[".X.#....#s..........a.E..oaa..#a.o...",0,0,"IIIIIIIIIIIIIIII","8998898999988989"],
+["a.o...oa..a.......X....#as.#E........",0,0,"JJJJJJJJJJJJJJJJ","6775666565777646"],
+[".#.....a....a....#.#.X.s.o...o..a..E.",3,0,"DDDDDDDDDDDDDDDD","3433566777878777"],
+["#.##ao.s....o.#X.....E#a..a......##.#",3,0,"DDDDDDDDDDDDDDDD","0546568989999999"],
+["E.a...o..a..#....#.#.......X...o....s",2,0,"EEEGGIMMMMOOOOOO","7455677779999999"],
+[".......a#Xa....s.........#.......Eao.",0,0,"IKKKKKKKKMMMMMMM","0000000001299999"],
+["...#.o.....#..s......Eaa.#....o..#..X",2,0,"EEEEEEEEEEEEEEEE","0002400121323333"],
+[".....a....as...E.....Xaoo.a...#.#....",0,0,"HHHJJJJJJJJJJJJJ","4412234202332243"],
+["#.##........#..ao....X..#..soEa..##.#",0,0,"CGGGGIIKKKKKKKKK","0000005599999999"],
+[".X......#.sa#....###.E.a#..o#a.....a.",0,0,"HHHHHHHHHHHHHHHH","9999999999999999"],
+[".sa.......##.oaE.........##....X..o..",1,0,"GGGGGGGGGGGGGGGG","0000101111110111"],
+[".X....a.#...a...o....Ea.....#s......a",0,0,"LLLLLLLLLLLLLLLL","4331022101111111"],
+["#..a...##.aX.s......ao..o...##a..E..#",3,0,"GGGGGGGGGGGGGGGG","1422345354444444"],
+[".oa....#E....#.....aa..#a....#.s...X.",2,0,"IIIIIIKKKKKKKKKK","3266755665447655"],
+["..a...o....aaa.#.....#E..s.....o...X.",1,0,"IIIIIIIIIIIIIIII","0032202266788888"],
+["E.#....a#..a#.........X.#.s.#...o.#a.",2,0,"HHHHHHHHHHHHHHHH","1239787888788988"],
+["..##.o.E..s..#...a..o..#.X.a.....##..",3,0,"AAAAAAAAAAAAAAAA","2122422434443343"],
+["s.........a..a..##.##o.a.o..E#.X.#...",3,0,"JJJJJJJJJLLLLLLL","6614234522443434"],
+["..o.a..#.....X........a......#..oa.Es",0,0,"JLLLLLLLLLLLNNPP","0323333333399999"],
+[".X........a.##..s....a.##.o......E...",3,0,"CCCCCCCCCCCCCCCC","0766556665545454"],
+["#.a.o..Xs..#...E....a....#..........#",1,0,"CCCCCCCCCCCCCCCC","9000000000000000"],
+["..aE.sa.#.....#oo..X...a.....#...#..a",2,0,"MMMMMMMMMMMMMMMM","0343143323213233"],
+["..#...#X....#..#a..s..#..a.....a.Eao.",0,0,"HHHHHHHHHHHHHHHH","9998999999999999"],
+["s.a....#E.........#........a.#.ao.X.a",2,0,"JJJJJJJJJJJJJJJJ","5456745656565564"],
+["..a...o..aa...E...Xs.........##o##...",2,0,"DDDDDDDDDDDDDDDD","0003233222231212"],
+["E......#.a..a.X......s.#.o..#.aa#....",1,0,"FFFFFFFFFFFFFFFF","0000211101322324"],
+["....#...o..o.....#a#.s....X..E..#..a.",1,0,"BBBBBBBBBBBBBBBB","3655556565455465"],
+["#E..#...#.a.aoa..X....o...s.#...#...#",1,0,"BBBBBBBBBBBBBBBB","3344300000000000"],
+["............sa.E##.##....o.X.......a.",2,0,"FFFFFFFFFFFFFFFF","0001134443334444"],
+[".#........a.oa...a.X#.E.....o....a..s",1,0,"IIIIIIIIIIIIIIII","4999999999999999"],
+["...E.#..a......oa.#.s...X.a....#.o...",1,0,"DDFFFFFFFFFFFFFF","7564675544577575"],
+["...X..#..o......#...#sE.a.....#....aa",0,0,"HHHHHHHHHHHHHHHH","1111112110111211"],
+["a.EX............o...a.#.#a#.#..o..s..",2,0,"FFFFFFFFFFFFFFFF","0011133344676878"],
+[".o#.....#.......o.X.s.a.....#....E#a.",3,0,"DDDDDDDDDDDDDDDD","0443444432444535"],
+["a...o....a.s..E#o....#.......X...aa..",3,0,"LLLLLLLLLLLLLLLL","0091111233445358"],
+[".......aE..sX.a......o..#....a..#....",1,0,"HHHHHHHHHHHHHHHH","5323332222233332"],
+["#..X...o.#a.....a.s..a.o...#.....E..#",3,0,"HHHHHHHHHHHHHHHH","8000000000001000"],
+[".X......a..a#....#.#.E.o#.a.......s..",0,0,"HHHHHHHHHHHHHHHH","9999999999999999"],
+["..sao........#..Xo.....#....E.......a",0,0,"FFFFFFFFFFFFFFFF","4400000000000000"],
+["s.a.....a.....E.#...#..o....a......X.",3,0,"OOOOOQQQQQQQQQQQ","0000000000011101"],
+["E.#.o..#..X.a.#aa....#......##...s.oa",1,0,"HHHHHHHHHHHHHHHH","4465644455457554"],
+["#.#.s..#o..a.........E.a...o.#.X..#.#",2,0,"CCCCCCCCCCCCCCCC","0011222122132131"],
+["....X..mE...a.........#..s..#........",2,2,"CCCCCCCCCCCCCCCC","0001333312131222"],
+["E#......s....m.a.........X...a....#..",2,2,"IIIIIIIIIIIIIIII","1112342453344334"],
+["......#E..ms...#.###.#.a....X.#..a...",2,1,"DDDDDDDDDDDDDDDD","0000033224244433"],
+[".#......a...#.......Xam.#s..a......#E",0,0,"HHHHHHHHHHHHHHHH","0100111100211101"],
+["E#.....a..#...##....s##.m.#.....X..#.",2,2,"CCCCCCCCCCCCCCCC","0000010000101111"],
+["......X.a.m..........E.sa.....#.#....",3,0,"FFFFFFFFFFFFFFFF","0101011211122201"],
+["#Es.......##.a#.......#..##.X.m.....#",2,1,"EEEEEEEEEEEEEEEE","0003333655678899"],
+["#.#..s.a#..m.a#.....X.E...........#.#",0,2,"FFFFFFFFFFFFFFFF","9999999999999999"],
+["#..sa#.....a...#m....#..a......#.X.E#",3,1,"GGGGGGGGGGGGGGGG","0000122121121111"],
+["..Ea....#...a.#.s....m..X....#a..#...",3,0,"HHHHHHHHHHHHHHHH","1334425724665666"],
+["a.#......#......s.X.a...a..#.m....#.E",0,1,"FFFFFFFFFFFFFFFF","2233432323334233"],
+["...s.Xa.......E.am....a.#.#..........",2,1,"FFFFFFFFFFFFFFFF","0001013213355543"],
+[".......a..#a.s#X......#...#am.....E..",0,0,"GGGGGGGGGGGGGGGG","2333434233333232"],
+["..#..#.....a...E.m.#a.......s.X.....#",2,0,"DDDFFFFFFFFFFFFF","0133455376566566"],
+["#.#....Es.X...a.........am....#.#....",3,0,"HHJJHHHHHHHHHHHH","9999988999998988"],
+["...#.......a.#..s.#..am......#a.#E.X.",0,0,"GGGGGGGGGGGGGGGG","5777779778788888"],
+[".X.s.#.#m............E....a...#......",3,3,"FDDDDDDDDDDDDDDD","0260008898889888"],
+[".Ea..#.a..a...........X.m.#......s...",3,0,"KKKKKMMMOOOOOOOO","0080110111113423"],
+["...E........#.....s#.a......#m.....X.",1,2,"IIIIIIIIGGGGGGGG","0007010000101153"],
+["a....X...#.#..a.....m..a.#.#.....E.s.",3,3,"JJJJJJJJJJJJJJJJ","7488999999998999"],
+["..#X...........s.....E.m....aa....#..",0,1,"EEGGIIKKMMMOOOOO","0003977787888886"],
+["..E........a.....#X#..s.....m.....a..",3,3,"DDDDDDDDDDDDDDDD","0300052443333325"],
+["s.....X......a.E..........m...#.#....",0,2,"BBBBBBBBBBBBBBBB","0000143464456664"],
+[".......E......#.X.m..s#..........a...",3,2,"DDDDDDDDDDDDDDDD","0000500000000000"],
+[".....ms#a.............E...X..#.......",1,2,"9999999999999999","0004447777887676"],
+["...E...a.............a.X.m.#..s.a...#",1,1,"EEEEEEEEEEEEEEEE","4455453333644344"],
+["...E..m#......X#.#.#.#.......#..saaa.",2,2,"LLLLLLLLLLLLLLLL","0004322677466766"],
+["......s.E.a........X.........#am.#a..",2,3,"CCCCCCCCCCCCCCCC","3433233444334454"],
+[".#....a.#.#m.sE.aa....X...#.#......#.",2,0,"DDFFFFFFFFFFFFFF","1342422341334443"],
+["......#mE..................aa.#aX..s.",1,0,"CCCCCCCCCCCCCCCC","2889988989989989"],
+["#.E........as.#am...X.#.............#",3,0,"BBBBBBBBBBBBBBBB","7535566647756667"],
+[".##.m..s...#...a.....Ea..#...X.a..##.",0,2,"IIIIIIIIIIIIIIII","8010247777768877"],
+[".a.#...s.m..a.##..X..##..........#E..",1,2,"FFFFFFFFFFFFFFFF","2344453545455555"],
+[".#.....X.m.....sa.................E#.",0,1,"FDDDDDDDDDDDDDDD","0020301134657789"],
+["#...#.##........as...a..a...E##m#..X#",3,2,"GGGGGGGGGGGGGGGG","4466645545554546"],
+["#..a.m.X.......#.a....#a..##....s.E..",0,3,"BBBBBBBBBBBBBBBB","4498899899999998"],
+[".s..am......a..E....a.#.....#.#.#X...",1,0,"CCCCCCCCCCCCCCCC","6365689989999999"],
+["..X.#..sa...m.....#..........E..#..a.",0,3,"HHHHHHHHHHHHHHHH","4677767788889988"],
+[".s...#.a..X.a.....m..........E#.#.#.#",0,1,"BBBBBBBBBBBBBBBB","1011012312333312"],
+[".mX.............a#.#..s......E.......",1,1,"9999999999999999","0000111122142021"],
+[".asm.......X...#.##........##.a#...aE",0,0,"IIIIIMMMMMMMMMMM","0000034454434435"],
+["X..#..m.#.....#...#..E#s....#..a.#..a",3,1,"CCCCCCCCCCCCCCCC","3453553354444434"],
+["X...a..E..#....a#....s..a.....m......",3,3,"HHHHHHHHHHHHHHHH","9899979999999999"],
+[".E...........a..#.X.#........s....a.m",3,2,"GGGGGGGGGGGGGGGG","0000175886868877"],
+["....s...am.#..#...#..E#..#.....X.....",2,0,"GGGGGGGGGGGGGGGG","1121210010111111"],
+["..a........#.aXs.........#..m.......E",3,1,"FFFFFFFFFFFFFFFF","0406011545566575"],
+["#.#...m.E....X.s.#a#..............#.#",1,2,"AAAAAAAAAAAAAAAA","0000357576678777"],
+["X...aa##..a.m...s..#..............#E.",0,3,"EEEEEEEEEEEEEEEE","7101344464568687"],
+["a.##...........#m...a..s...a#.....X#E",0,3,"FFFFFFFFFFFFFFFF","1733222354666587"],
+["E..#...#.#.#s..........a.#.#X#..m#...",1,3,"FFFFFFFFFFFFFFFF","1246556555565644"],
+["...E....##.s.##......a..X.....#.#m...",1,0,"BBBBBBBBBBBBBBBB","3546555765556475"],
+["..E#...#......a........X...a....m..s.",3,1,"EEEEEEEEEEEEEEEE","5236456354465365"],
+["........E....m...#...#..a...X.s.a..a#",1,3,"JJHJJJJJJJJJJJJJ","6766856777786777"],
+["sX....a.....#.......ma....##.E..a....",1,3,"IIIIIIIIIIIIIIII","1679999999999999"],
+[".##..s..E.................m....a.X##.",1,1,"9999999999999999","0000000011245344"],
+["........#.#m#...a.Xs....#.#.#....aE..",1,2,"JJJJJJJJJJJJJJJJ","9999999999999999"],
+["..E.......#...a.#a....#.....m..X...s.",2,1,"DDDDDDDDDDDDDDDD","1212111234444545"],
+["E......#a.....#a...##.X.s..m.#.......",1,0,"HHHHHHHHHHHHHHHH","0232213233242223"],
+["#....#........aE...m...X...s...#....#",0,2,"DDDDDDDDDDDDDDDD","0000111121322113"],
+["..ma..X.#...s.##.....#.............E.",0,1,"BBBBBBBBBBBBBBBB","4421232223253556"],
+["..#...aXE#.a.........m..s.a#......#..",2,3,"FFFFFFFFFFFFFFFF","2323657655666665"],
+["......a.......#a......#.m.X.E.......s",0,3,"FFFFFFFFFFFFFFFF","0110711335399999"],
+[".......##.....m.a.a..s..X...##.....aE",0,3,"DFFFFFFFFFFFFFFF","0998999999999999"],
+["...#s.#.a..#m...a....a..X#....#..#E..",1,2,"HHHHHHHHHHHHHHHH","0054555544465656"],
+["..ma.#.......##s..#...##.....E.#.X..a",1,3,"LLLLLLLLLLLLLLLL","0000061022221133"],
+["...E..X......m#a..#...#......s..a....",2,0,"EEEEEEEEEEEEEEEE","4467467576557676"],
+[".......#m..s...#.X...#.......#.....Ea",3,1,"DDDHHHHJJJJJJJJJ","5809999999999999"],
+["E......ms.#a..#..#.#..#...#.a......X.",2,3,"EEEEEEEEEEEEEEEE","1112161128877787"],
+["m..E#.....#..asa.........X#a....#....",2,1,"KKKKKKKKKKKKKKKK","6343222222312320"],
+["..s.#....ma...#.......#.X.......#...E",3,2,"BBBBBBBBBBBBBBBB","9798888588879787"],
+["....m...###...X...........as.....aE..",1,1,"FFFFFFFFFFFFFFFF","4555554454545444"],
+["..E#...#......#aa..Xm.#.....a#s..#...",3,1,"GGGGGGGGGGGGGGGG","7699879978799999"],
+["#s....m.X.a......................Ea.#",0,0,"HHHHHHHHHHHHHHHH","2111221321213432"],
+["..#...#Em.#...#....s..#...#.aX#...#..",2,1,"FHHHHHHHHHHHHHHH","0466677677786776"],
+[".....m....X....a.#.#..s.a...a##.##..E",3,2,"HJJJJJJJJJJJJJJJ","2121627667768878"],
+["..s.......#.#.E.......#..m..#..aX.a..",3,1,"CCCCCCCCCCCCCCCC","2457977878789998"],
+["..E....X.#.#..........s...a...#m.#.a.",3,3,"FFFFFFFFFFFFFFFF","3937566678788867"],
+["...#..a###.a.##ma..........s.E......X",1,2,"FFFFFFFFFFFFFFFF","5466999999999999"],
+["#.##.s.#.#...#..#..a#..m....E.a....X.",3,1,"CECCCCCCCCCCCCCC","9988988797989998"],
+[".....#ms.#.a.a#.a.....#....#E..#X....",0,0,"EGGGGGGGGGGGGGGG","0843466678888979"],
+["..#..#..E...ao....ao....s......#..#Xm",2,2,"CCCCCCCCCCCCCCCC","1332232223211221"],
+["...#s.......a.o.o.aa....#m.#EX#..###.",0,1,"BBBBBBBBBBBBBBBB","2656888787888888"],
+[".....ma#.s..o#.........#...a.#...XE..",0,1,"BBBBBBBBBBBBBBBB","0000152000000000"],
+["..m..#.#..a.o##..#...Ea.......X....s.",2,2,"LLLLLLLLLLLNNPPP","1478999999999999"],
+["a....#os.....m.E.#.#...........X.....",1,3,"EEEEEEEEEEEEEEEE","0055575789978898"],
+["..Ea..#..o...X.#....m..........a.sa..",3,3,"GGGGGGGGGGGGGGGG","0224322343433464"],
+[".a#...#.E.m......s........a..X#ao.#..",2,2,"HHHHHHHHHHHHHHHH","6576566865767667"],
+[".##....E.a...##a.o....##a....X...s##m",3,0,"FFFFFFFFFFFFFFFF","8686778889878989"],
+["#..s..##...m..a.X....o.......##....E#",0,3,"EEEEEGGIIIIIIIII","0011010012211221"],
+["E.#...#.aoX.a..a.o.m..s.......#...#..",1,0,"HHHHHHHHHHHHHHHH","8876887888989897"],
+["a.#o.s..#....o.....X.E...m..#.....#..",0,3,"DDDDDDDDDDDDDDDD","0000000110011101"],
+["m.#.o......s#....a...X..#.........#.E",0,3,"GGGGGGGGGGGGGGGG","9989999999999999"],
+["..a...mso..#.........E...#...aoa.X...",0,1,"KKKKKKKKKKKKKKKK","2244465455745564"],
+["ao......#.am.s#E.oX..................",2,0,"AAAAAAAAAAAAAAAA","9799999999999989"],
+["..m#..sE....o...#...#.....a......#.X.",2,3,"CCCCCCCCCCCCCCCC","6655646645566554"],
+["...#...s#..a.o..o#.#..Xa...m#....#E..",0,0,"DDDDFFFFHHHHHHHH","0666865665456656"],
+["....aa..E#..om...#.X.o..#.#.....s..a.",2,3,"KKKKKKKKKKKKKKKK","1120111210211112"],
+["o.m#.s..#X.....##...##.a....#..o.#E..",1,0,"EEEEEEEEEEEEEEEE","3335545767687775"],
+[".#.E.#.m.a..a.....a#.#.s..oo.#..X.##.",1,1,"EEEEEEEEEEEEEEEE","0000000111000110"],
+[".....s..E.....#...#...#...omX..o..a..",2,0,"HHHHHHHHHHHHHHHH","0011121121112211"],
+["...a........m.s.......E##.##...o.X...",0,3,"DDDDDDDDDDDDDDDD","0432443444344344"],
+["###..smXa................o....#.#.#E#",0,2,"EEEEEEEEEEEEEEEE","1004011044445673"],
+["..#a..m.....#a..o...o...#...XEas..#..",0,1,"LLLLLLLLLLLLLLLL","0122031231111231"],
+["..E.....os.a....Xa#...#...o.##m.a#...",3,2,"FFFFFFFFFFFFFFFF","0109164465668899"],
+["a..m.ao....#......o..a.X.s..E..#.....",3,0,"EEEEEEEEEEEEEEEE","2343233323342122"],
+["..#.m....o..X....#a#..a.....Eas...#..",0,3,"JJJJJJJJJJJJJJJJ","0000000056678798"],
+[".E...am.....s.##...#....X....ao.a....",3,2,"IIIIIIIIIIIIIIII","3445333544534333"],
+["E.#...........am...X.o.......a...so.#",1,0,"KKKKKKKKKKKKKKKK","1422222113222242"],
+["X..#.#a.osa................oaE.#.#..m",1,0,"HHHJJJJJJJJJJJJJ","1004344578889999"],
+["X...mo..##o..a.......E...aa......s...",2,3,"CCCCCCCCCCCCCCCC","7677778798888888"],
+["#X.m....#..a...Ea..........s#.o....a#",2,2,"HHHHHHHHHHHHHHHH","5300112499999999"],
+["#.#.#.#....s...o....X....#..aE.m...oa",0,3,"JJJJJJLLLLLLLLLL","9999999999999999"],
+["#...aX.....##........E..##a...mo...s#",2,2,"GGGGGGGGGGGGGGGG","6756445655666665"],
+["..#.....##....aE...o.a...X....mao...s",2,3,"FFFFFFFFFFFFFFFF","1011011112111201"],
+["..##....a.m.#..o....a.E.#......sa##X.",1,1,"GGIIKKKKKKKKKKKK","0366775567675766"],
+["#.Em..#X..#.a....#s#oa....#..o#.....#",3,0,"JJJJJJJJJJJJJJJJ","3424434334443432"],
+["......maE.....X..#a#....ao...#...#so.",1,2,"HHJJJLJLLLLLLLLL","1521033243454555"],
+["ao.#...##..aa.#E..s..X#.....#..m..#.#",1,1,"FFFFFFFFFFFFFFFF","8889999999999899"],
+["s.E#...#..a#...o#..a#a.m...o.....X...",2,2,"JJJJJJJJJJJJJJJJ","9998999999999999"],
+[".#..s#.m.oaXa..#.o...#.........#..E#.",0,0,"CCCCCCCCCCCCCCCC","3466878878887888"],
+["#.#....a#...s.##X..mo#.........o..E..",0,2,"DDDDDDDDDDDDDDDD","0303276566667656"],
+[".#.E......#..s.Xm......#........oa.o.",1,2,"EGGEEGEEGGEEEEEE","0000389998899989"],
+["..X.a.....m#..E...o......#.........s.",3,1,"9999999999999999","0020136455667777"],
+["#E#.........s.o..............m.Xoa...",2,0,"GGGGGGGGGGGGGGGG","3332366765566655"],
+["ao.....a..m.X........o#...s..#.....E.",1,0,"EEEEEEEEEEEEEEEE","6345465565454545"],
+["..X#..m........E.....as....oa....#.o.",1,2,"CEEGGIIIIIIIIIII","0231041233444526"],
+["#.....ms.#..X...ao.........#.....Eo.#",3,2,"DDDDDDDDDDDDDDDD","0001422445465444"],
+[".s...X.o.#....Eo..#...a...a#.......m.",3,3,"HHHHHHHHHHHHHHHH","0100000112110010"],
+["#.#o........m.s..###..ao..aX.a....#E#",0,3,"HHHHHHHHHHHHHHHH","1344564346475554"],
+["..X....a.o..s.#.a###..#...a.mE.......",1,3,"HHHHHHHHHHHHHHHH","0011012212333222"],
+["...E.........o..a#.#.m...X...so....a.",1,2,"KKKKKKKKKKKKKKKK","3333333342334233"],
+["#....s.......mX#.#.o...a##.oa.a..E...",3,3,"HHHHHHHHHJJJJJJJ","9999999999999999"],
+["X.a.....s..#o##..o...E##.#.........m.",2,1,"IIIIIIIIIIIIIIII","0666999989999999"],
+[".a...X...sm..o...#.#.a.......##.##E..",1,2,"FFFFFFFFFFFFFFFF","0000004011264655"],
+[".s.E........#.m.........#.oo..aXaa...",2,1,"LLLLLLLLLLLLLLLL","8999999999999999"],
+[".....#a#...#.a.o..m.oE.X.#...#.#.s.a.",2,3,"NNNNNNNNNNNNNNNN","0010022213233222"],
+["...o#..m....a....##...E.aX.a..o.....s",0,2,"EEEEEEEEEEEEEEEE","0050234433544664"],
+["...X.#..Ea..o.s.#.#.#..a.......#m....",2,2,"BBBBBBBBBBBBBBBB","0000564755655555"],
+[".#.........s.........m.a........o.E#X",0,0,"DDDDDDDDDDDDDDDD","0000000010001101"],
+["..o.#.#..sm...a.X.#..a..o#..E#a..#...",3,1,"DDDDDDDDDDDDDDDD","0001101000111001"],
+[".aoX.mo.#..#........aE.s.#..#........",0,1,"IIIIIKKMMMMMMMMM","9990998999999999"],
+["....#.s.oa..ma#.o....E#.X.......#....",2,2,"CCCCCCCCCCCCCCCC","0001100011001000"],
+["...#a.oa.......#.s..m........E.X.....",0,2,"FFFFFFFFFFFFFFFF","1112111111211122"],
+["..#Xo...m.............E....oa..a.s#..",1,0,"JJJJJJJJJJJJJJJJ","0001111010010011"],
+["..X......#.m..E.......aoa..#.o.s.....",2,1,"LNNNNNNNNNNNNNNN","1302101100201101"],
+[".a...#.......o.X.....E..o.a.s..#m....",0,0,"JJJJJJJJJJJJJJJJ","0499999999999999"],
+["#X.....#.#..oa.E..#..#...#sm..o......",1,1,"DDDDDDDDDDDDDDDD","0600000000000000"],
+[".#..m....a.s...o..o.a........X...E.#.",3,2,"FFFFFFFFFFFFFFFF","9999999999999999"],
+["#.#..a...m....Xo...s..#ao...##...#E..",1,0,"DDDDDDDDDDDDDDDD","0001101101010000"],
+["...#soa#........m#.#.X..o....#...#.E.",1,2,"FFFFFFFFFFFFFFFF","0030000000000000"],
+["........m.......o#a.X.........so..E.#",1,2,"DDDDDDDDDDDDDDDD","0000300000000000"],
+["..X#...##....m.E.....o....o.##s.a#...",1,0,"CCCCCCCCCCCCCCCC","0000000001000000"],
+[".s.o....#X....#...om....#.#..a....aE.",0,1,"FFFFFFFHHJJLLLLL","9999999999999999"],
+["..#Xm.#..#....Es.o..o..a...#..#...#..",2,3,"FFFFFFFFFFFFFFFF","0000010000000000"],
+["..#..m...X...#.os.#.o..a....E..a...a.",0,1,"GGGGGGGGGGGGGGGG","0000000000000000"],
+["...E.#....o....ms........X.....#..a..",1,2,"EEEEEEEEEEEEEEEE","0000000000000000"],
+[".#m.X....#..s#E.a...#......o.a..a..#.",2,2,"GGGGGGGGGGGGGGGG","0000000000000000"],
+[".............o.E#Xas#..o....m#...#...",0,2,"FFFFFFFFFFFFFFFF","0000000000000000"],
+["...E...X........#aso#..#.m.#.........",2,3,"9999999999999999","0000000000000000"],
+["#.##...#....X..s.o..m.ao.........E#.#",3,3,"DDDDDDDDDDDDDDDD","0000000000000000"]
+]; })(typeof module !== 'undefined' ? module.exports : window.SlowSnake);
+</script>
+<script>
+/* Slow Snake: screens, drawing and input of the browser prototype. The rules are in engine.js, the rooms in rooms.js.
+   Everything on the watch is drawn on 454 x 454 pixels, the fēnix 8 47 mm's screen, with shapes Connect IQ can draw too. */
+{
+const E = window.SlowSnake, ROOMS = E.ROOMS, $ = id => document.getElementById(id);
+const cv = $('screen'), c = cv.getContext('2d'), S = 454, M = S / 2, CELL = 48;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const px = k => M + (E.X[k] - 3) * CELL, py = k => M + (E.Y[k] - 3) * CELL;
+const INK = '#fbf1e4', SOFT = '#b9a793', DIM = '#4d4137', GOLD = '#f6bd48', RED = '#ef4f38', GREEN = '#8fdc5c';
+const SNAKES = [
+  { name: 'Grass snake', text: 'No tricks', at: 0, a: [156, 226, 98], b: [54, 128, 60], edge: '#15300f' },
+  { name: 'Two-head', text: 'Turns round once a room', at: 15, a: [112, 206, 232], b: [38, 104, 150], edge: '#0c2638' },
+  { name: 'Rock python', text: 'Breaks one rock a room', at: 45, a: [240, 190, 112], b: [150, 88, 44], edge: '#351c0c' },
+];
+const DEPTH = [                            // the ground changes every five rooms
+  { f: ['#241a13', '#2c2119'], s: ['#7a7069', '#4b443f'] }, { f: ['#2c1713', '#371e18'], s: ['#8d6a5e', '#573d35'] },
+  { f: ['#13202b', '#1a2a37'], s: ['#6d8397', '#40515f'] }, { f: ['#14241b', '#1b3024'], s: ['#6c8a70', '#405846'] },
+  { f: ['#221634', '#2b1d42'], s: ['#8c76b8', '#544480'] },
+];
+
+// ---- what is kept between visits (only in this browser) ----------------------------------------------------------------
+const KEY = 'slow-snake-2', save = { best: 0, total: 0, snake: 0, day: '', dayBest: 0, seen: {} };   // best: deepest room, total: rooms cleared
+try {
+  const old = JSON.parse(localStorage.getItem('slow-snake-1') || 'null');                          // the first version counted points: keep the deepest room and the snakes
+  if (old && !localStorage.getItem(KEY)) Object.assign(save, { best: old.deep || 0, total: old.total >= 300 ? 45 : old.total >= 100 ? 15 : old.deep || 0, snake: old.snake || 0 });
+  Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}'));
+} catch { /* no storage: play without it */ }
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* same */ } };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const open = i => $('all').checked || save.total >= SNAKES[i].at;
+
+// the run itself is kept after every step, so closing the page loses nothing
+const POOL = ROOMS.length + ROOMS[0][0], keepRun = () => { try { const on = ['play', 'pause'].includes(G.mode); on ? localStorage.setItem(KEY + '-run', JSON.stringify({ pool: POOL, G: { ...G, mode: 'play', hist: G.hist.slice(-12) } })) : localStorage.removeItem(KEY + '-run'); } catch { /* no storage */ } };
+let G = { mode: 'menu', sel: 0, run: null, s: null, hist: [], note: '', skin: null, end: null };
+let anim = null, raf = 0;
+
+// ---- playing -----------------------------------------------------------------------------------------------------------
+const MENU = ['Play', 'Daily run', 'Snakes', 'How to play'];
+const pauseItems = () => ['Go on', ...(E.canTurn(G.s) ? ['Turn round'] : []), 'Give up'];
+const say = t => { $('say').textContent = t; };
+function begin(daily, at = 1) {
+  const day = today(), seed = daily ? +day.replace(/-/g, '') : (Math.random() * 2 ** 31) | 0;
+  G.run = E.newRun(seed, open(save.snake) ? save.snake : 0, daily ? day : ''); G.run.jump = at > 1 ? at : 0; if (at > 1) { G.run.n = at - 1; G.run.len = 6; }
+  room();
+}
+function room() {
+  const bonus = G.run.perfect; G.run = { ...E.nextRoom(G.run, ROOMS), perfect: false }; G.s = E.enter(E.parse(ROOMS[G.run.room], G.run.turn), G.run.len, G.run.snake); G.hist = []; G.skin = null; G.mode = 'play';
+  const first = (k, t) => { if (save.seen[k]) return ''; save.seen[k] = 1; keep(); return t; };
+  G.note = G.run.n === 1 && !save.best ? 'One press, one step' : (G.s.stone >= 0 && first('stone', 'Cross the blue stone')) || (G.s.boxes.length && first('box', 'You can push boxes')) || (G.s.mouse && first('mouse', 'The mouse moves too')) || '';
+  const record = !G.run.jump && save.best > 1 && G.run.n > save.best; say(`Room ${G.run.n}. ${E.left(G.s)} to eat.${record ? ' Your deepest yet.' : ''}`);
+  play({ kind: 'title', bonus, record, ms: 700, then: () => play({ kind: 'step', from: { ...G.s, body: G.s.body.map(() => G.s.hole) }, ms: 220 }) });
+}
+const onTitle = () => anim && anim.kind === 'title';          // a press while the room number shows only skips it
+function go(d) {
+  if (G.mode !== 'play') return; if (onTitle()) return settle();
+  settle(); const s = G.s, what = E.look(s, d);
+  if (!what) {
+    const n = E.NB[s.body[0]][d]; G.note = n >= 0 && n === s.exit ? 'Eat everything first' : n >= 0 && s.boxes.includes(n) ? "It won't move" : G.note;
+    return play({ kind: 'bump', d, ms: 130 });
+  }
+  G.hist.push(s); G.s = E.step(s, d); G.note = ''; G.skin = null;
+  if (what === 'out') return play({ kind: 'sink', ms: 160 + 22 * s.body.length, then: out });
+  if (what === 'short') { G.skin = s.body.slice(); G.note = 'Short again'; say('Short again.'); }
+  if (what === 'eat') { const l = E.left(G.s); if (!l) { G.note = G.run.n < 3 ? 'Now the hole' : ''; say('The hole is open.'); } else say(l + ' left.'); }
+  play({ kind: 'step', from: s, ms: 95 }); stuck();
+}
+function stuck() {
+  if (E.ways(G.s).length) return;
+  if (E.canTurn(G.s)) { G.note = 'Stuck. Start: turn'; return say('Stuck. Start turns the snake round.'); }
+  if (G.run.undos) { G.note = 'Stuck. Step back'; return say('Stuck. Take a step back.'); }
+  G.note = 'Stuck'; anim.then = () => setTimeout(() => { if (G.mode === 'play' && !E.ways(G.s).length) over(); }, still ? 300 : 650);
+}
+function back() {
+  if (onTitle()) return settle();
+  settle(); if (!G.hist.length) return; if (!G.run.undos) { G.note = 'No steps back left'; return play({ kind: 'none', ms: 1 }); }
+  const from = G.s; G.s = G.hist.pop(); G.run.undos--; G.note = ''; G.skin = null; say(G.run.undos + ' steps back left.'); play({ kind: 'back', from, ms: 80 });
+}
+function turn() { const o = E.turnRound(G.s); if (!o) return; G.hist.push(G.s); G.s = o; G.note = ''; G.mode = 'play'; play({ kind: 'none', ms: 1 }); }
+function out() { G.run = E.cleared(G.run, ROOMS, G.s); room(); }      // straight on to the next room, as long as you are
+function over(gaveUp = false) {
+  const r = G.run, end = { gaveUp, n: r.n, was: save.total, record: false };
+  if (!r.jump) {
+    end.record = r.n > save.best; save.best = Math.max(save.best, r.n); save.total += r.n - 1;
+    if (r.daily) { if (save.day !== r.daily) { save.day = r.daily; save.dayBest = 0; } save.dayBest = Math.max(save.dayBest, r.n); }
+    keep();
+  }
+  G.end = end; G.mode = 'over'; keepRun(); say(`${gaveUp ? 'Gave up' : 'Stuck'} in room ${r.n}.${end.record ? ' Your deepest yet.' : ''}`); draw();
+}
+
+// ---- buttons, keys and taps ---------------------------------------------------------------------------------------------
+function list(items, b, pickItem) { const n = items.length; if (b === 'up') G.sel = (G.sel + n - 1) % n; else if (b === 'down') G.sel = (G.sel + 1) % n; else if (b === 'start') return pickItem(items[G.sel]); draw(); }
+function press(b) {                        // up, down, start, back, menu
+  const m = G.mode;
+  if (m === 'menu') return b === 'back' || b === 'menu' ? 0 : list(MENU, b, choice);
+  if (m === 'help') { G.mode = 'menu'; return draw(); }
+  if (m === 'snakes') { if (b === 'back' || b === 'menu') { G.mode = 'menu'; G.sel = 2; return draw(); } return list(SNAKES, b, wear); }
+  if (m === 'pause') { if (b === 'back' || b === 'menu') { G.mode = 'play'; return draw(); } return list(pauseItems(), b, paused); }
+  if (m === 'over') { if (b === 'start') return begin(!!G.run.daily, G.run.jump || 1); if (b === 'back' || b === 'menu') { G.mode = 'menu'; G.sel = 0; draw(); } return; }
+  if (onTitle()) return settle();
+  if (b === 'back') return back();
+  if (b === 'menu') { settle(); G.mode = 'pause'; G.sel = 0; return draw(); }
+  settle(); if (!E.ways(G.s).length) { if (b === 'start' && E.canTurn(G.s)) turn(); return; }
+  go(E.buttons(G.s)[b]);
+}
+function choice(i) { if (i === 'Play') begin(false); else if (i === 'Daily run') begin(true); else { G.mode = i === 'Snakes' ? 'snakes' : 'help'; G.sel = i === 'Snakes' ? save.snake : 3; draw(); } }
+function wear(k) { const i = SNAKES.indexOf(k); if (!open(i)) return draw(); save.snake = i; keep(); G.mode = 'menu'; G.sel = 0; draw(); }
+function paused(i) { if (i === 'Go on') { G.mode = 'play'; draw(); } else if (i === 'Turn round') turn(); else over(true); }
+
+const KEYS = { KeyQ: 'up', KeyA: 'down', KeyP: 'start', KeyL: 'back', Enter: 'start', Backspace: 'back', Escape: 'menu', KeyM: 'menu', KeyZ: 'back' }, ARROWS = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 };
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || (e.target.closest('button,input,a') && (e.code === 'Enter' || e.code === 'Space'))) return;
+  if (e.repeat && (e.code in ARROWS || KEYS[e.code])) return e.preventDefault();      // holding a key is one press, as on the watch
+  if (e.code in ARROWS) { e.preventDefault(); const d = ARROWS[e.code]; if (G.mode === 'play') return go(d); return press(['up', 'start', 'down', 'back'][d]); }
+  const b = KEYS[e.code]; if (!b) return; e.preventDefault(); const el = $('b-' + (b === 'menu' ? 'up' : b)); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 110); press(b);
+});
+for (const b of ['up', 'down', 'start', 'back']) {
+  const el = $('b-' + b); let t = 0, held = false;
+  el.addEventListener('pointerdown', () => { held = false; if (b === 'up') t = setTimeout(() => { held = true; press('menu'); }, 550); });
+  for (const n of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(n, () => clearTimeout(t));
+  el.addEventListener('click', () => { if (!held) press(b); held = false; });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+let down = null;
+const spot = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * S, y: (e.clientY - r.top) / r.height * S }; };
+cv.addEventListener('pointerdown', e => { down = spot(e); });
+cv.addEventListener('pointerup', e => {
+  const p = spot(e), q = down; down = null; if (!q) return;
+  if (Math.hypot(p.x - q.x, p.y - q.y) > 40) { if (G.mode === 'play') { G.note = 'Tap where to go'; draw(); } return; }   // on a real watch a swipe to the right leaves the game
+  if (G.mode === 'play') {
+    if (Math.hypot(p.x - 394, p.y - 329) < 40) return back();
+    const tail = G.s.body[G.s.body.length - 1]; if (E.canTurn(G.s) && Math.hypot(p.x - px(tail), p.y - py(tail)) < 22) return turn();
+    const h = G.s.body[0], dx = p.x - px(h), dy = p.y - py(h); if (Math.hypot(dx, dy) < 16) return;
+    return go(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0);
+  }
+  if (G.mode === 'over') return press(p.y > M ? 'start' : 'back');
+  if (G.mode === 'help') return press('back');
+  const rows = G.mode === 'menu' ? [MENU.length, 208, 48] : G.mode === 'pause' ? [pauseItems().length, 160, 56] : [SNAKES.length, 134, 88], i = Math.round((p.y - rows[1]) / rows[2]);
+  if (i >= 0 && i < rows[0]) { G.sel = i; press('start'); }
+});
+$('tools').addEventListener('click', e => { const n = e.target.dataset?.n; if (n) { begin(false, +n); $('screen').focus({ preventScroll: true }); $('watch').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }); } });
+$('all').addEventListener('change', () => draw());
+
+// ---- drawing ------------------------------------------------------------------------------------------------------------
+const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join()})`;
+const disc = (x, y, r, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+const box = (x, y, w, h, r, f) => { c.fillStyle = f; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+const line = (pts, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); };
+function txt(t, x, y, size, col, align = 'center', bold = false) {      // shrinks a line that the round edge would cut
+  const half = Math.sqrt(Math.max(0, M * M - (Math.abs(y - M) + size * 0.36) ** 2)) - 8, room = align === 'center' ? 2 * Math.min(half, half + (x > M ? M - x : x - M)) : align === 'left' ? M + half - x : x - (M - half);
+  for (c.font = `${bold ? 700 : 500} ${size}px "Roboto Condensed","Arial Narrow",sans-serif`; size > 15 && c.measureText(t).width > room; c.font = `${bold ? 700 : 500} ${size}px "Roboto Condensed","Arial Narrow",sans-serif`) size--;
+  c.fillStyle = col; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(t, x, y);
+}
+function arrow(x, y, d, col, r = 11) { c.save(); c.translate(x, y); c.rotate(d * Math.PI / 2); c.fillStyle = col; c.beginPath(); c.moveTo(0, -r); c.lineTo(r * 0.95, r * 0.75); c.lineTo(-r * 0.95, r * 0.75); c.closePath(); c.fill(); c.restore(); }
+function backSign(x, y, col, r = 9) { c.strokeStyle = col; c.lineWidth = 3.4; c.lineCap = 'round'; c.beginPath(); c.arc(x, y, r, -2.6, 1.9); c.stroke(); c.fillStyle = col; c.beginPath(); c.moveTo(x - r - 5.5, y - 3); c.lineTo(x - r + 6, y - 1); c.lineTo(x - r + 0.5, y - 12); c.closePath(); c.fill(); }
+function apple(x, y) { disc(x, y + 2, 14, '#a52c1d'); disc(x - 1, y, 13, RED); disc(x - 5, y - 5, 4, '#ff9d86'); line([[x, y - 11], [x + 2, y - 18]], 3, '#7a4c2a'); c.fillStyle = GREEN; c.beginPath(); c.ellipse(x + 8, y - 16, 6.5, 3.4, -0.5, 0, 7); c.fill(); }
+function mouse(x, y, d) { c.save(); c.translate(x, y); c.rotate((d - 1) * Math.PI / 2); if (d === 3) c.scale(1, -1); line([[-12, 2], [-19, 5], [-22, -1]], 2.4, '#e8a9a0'); c.fillStyle = '#cbbdb0'; c.beginPath(); c.ellipse(-1, 1, 14, 10, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(6, -7); c.lineTo(18, 2); c.lineTo(6, 9); c.fill(); disc(3, -8, 6, '#a8988a'); disc(3, -8, 3.4, '#e8a9a0'); disc(9, -1, 2, '#1d1512'); disc(18, 2, 2.4, '#e8a9a0'); c.restore(); }
+function crate(x, y) { box(x - 19, y - 17, 38, 38, 6, '#5f3817'); box(x - 19, y - 19, 38, 37, 6, '#c98a45'); line([[x - 12, y - 12], [x + 12, y + 11]], 6, '#a56a2e'); c.strokeStyle = '#8b5522'; c.lineWidth = 4; c.beginPath(); c.roundRect(x - 16, y - 16, 32, 31, 3); c.stroke(); }
+function stone(x, y, col, k) { box(x - 22, y - 20, 44, 43, 12, col[1]); box(x - 22, y - 23, 44, 41, 12, col[0]); line([[x - 12 + k % 5, y - 12], [x - 4 + k % 7, y - 14]], 4, '#ffffff33'); line([[x + 4, y + 4 - k % 4], [x + 10, y + 8]], 3, '#00000030'); }
+function clean(p) { return p.filter((q, i) => !i || Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) > 0.01); }
+function cutTail(p, len) { const o = [p[0]]; for (let i = 1; i < p.length && len > 0; i++) { const [a, b] = [p[i - 1], p[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.min(1, len / l); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); len -= l; } return o; }
+function head(x, y, d, look, r = 18) {
+  disc(x, y, r, look.edge); disc(x, y, r - 3.5, mix(look.a, look.a, 0)); const f = [[0, -1], [1, 0], [0, 1], [-1, 0]][d], s = [-f[1], f[0]];
+  for (const k of [-1, 1]) { const ex = x + f[0] * 4 + s[0] * 7 * k, ey = y + f[1] * 4 + s[1] * 7 * k; disc(ex, ey, 5, '#fff'); disc(ex + f[0] * 1.8, ey + f[1] * 1.8, 2.6, '#14100d'); }
+}
+function snakeBody(p, look) {              // p runs from head to tail
+  if (p.length < 2) return; line(p, 33, look.edge); const n = p.length - 1;
+  for (let i = n; i > 0; i--) line([p[i], p[i - 1]], i === n ? 21 : 26, mix(look.a, look.b, i / Math.max(6, n)));
+  for (let i = n - 1; i > 0; i--) disc(p[i][0], p[i][1], 5, look.edge + '66');
+}
+function oldSkin(p) { line(p, 26, '#e9dfc83d'); for (const q of p) disc(q[0], q[1], 5, '#e9dfc84d'); }           // left behind on the blue stone
+function blueStone(x, y) { disc(x, y + 2, 20, '#0e4356'); disc(x, y, 20, '#2b9dbd'); disc(x, y, 16, '#5fd0ea'); arrow(x - 7, y, 1, '#0b3444', 6.5); arrow(x + 7, y, 3, '#0b3444', 6.5); }   // two arrows pushing together: shorter
+function drawRoom() {
+  const s = G.s, a = anim, t = a ? a.t : 1, look = SNAKES[s.snake], pal = DEPTH[Math.floor((G.run.n - 1) / 5) % DEPTH.length], at = k => [px(k), py(k)], lerp = (p, q, u) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+  const from = a && (a.kind === 'step' || a.kind === 'back') ? a.from : s, sink = a && a.kind === 'sink';
+  for (let k = 0; k < E.N; k++) if (s.walls[k]) stone(px(k), py(k), pal.s, k); else box(px(k) - 22.5, py(k) - 22.5, 45, 45, 9, pal.f[(E.X[k] + E.Y[k]) % 2]);
+  if (s.body.includes(s.hole)) { disc(px(s.hole), py(s.hole), 21, '#0b0705'); } else { c.strokeStyle = '#0000004d'; c.lineWidth = 3; c.beginPath(); c.arc(px(s.hole), py(s.hole), 16, 0, 7); c.stroke(); }
+  const l = E.left(s), [ex, ey] = at(s.exit); disc(ex, ey, 21, l ? '#5b4a3c' : '#ffe59a'); disc(ex, ey, 16, l ? '#17100b' : '#0b0705'); if (l) txt(String(l), ex, ey + 1, 25, '#d9c4ab', 'center', true);
+  if (!a && !sink) for (const d of E.ways(s)) { const k = E.NB[s.body[0]][d]; if (E.look(s, d) === 'go') disc(px(k), py(k), 4, '#fbf1e480'); }
+  if (s.mouse && !a) { const free = k => k >= 0 && !s.walls[k] && k !== s.exit && k !== s.stone && !s.boxes.includes(k) && !s.body.includes(k) && !s.apples.includes(k); let k = E.NB[s.mouse.c][s.mouse.d]; if (!free(k)) k = E.NB[s.mouse.c][(s.mouse.d + 2) % 4]; if (free(k)) disc(px(k), py(k), 5, '#e8a9a0'); }   // where it goes next
+  if (s.stone >= 0) blueStone(...at(s.stone)); else if (a && a.kind === 'step' && from.stone >= 0) blueStone(...at(from.stone));
+  if (G.skin) oldSkin(clean(G.skin.map(at)));
+  s.apples.forEach(k => apple(...at(k)));
+  s.boxes.forEach((k, i) => crate(...lerp(at(from.boxes[i] ?? k), at(k), t)));
+  if (s.mouse) mouse(...lerp(at(from.mouse ? from.mouse.c : s.mouse.c), at(s.mouse.c), t), s.mouse.d);
+  let p, d = E.heading(s.out ? G.hist[G.hist.length - 1] : s);
+  if (sink) { const b = [s.exit, ...G.hist[G.hist.length - 1].body], all = clean(b.map(at)), len = all.reduce((u, q, i) => i ? u + Math.hypot(q[0] - all[i - 1][0], q[1] - all[i - 1][1]) : 0, 0); p = cutTail(all, len * (1 - t)); snakeBody(p, look); disc(ex, ey, 14, '#0b0705'); return; }
+  if (a && a.kind === 'step') { const grew = s.body.length !== from.body.length, b = s.body.map(at); p = [lerp(at(from.body[0]), b[0], t), ...b.slice(1)]; if (!grew) p.push(lerp(at(from.body[from.body.length - 1]), b[b.length - 1], t)); }
+  else if (a && a.kind === 'back') { const b = s.body.map(at); p = t < 1 ? [lerp(at(from.body[0]), b[0], t), ...b] : b; }
+  else p = s.body.map(at);
+  if (a && a.kind === 'bump') { const k = Math.sin(t * Math.PI) * 8; p = [[p[0][0] + [0, 1, 0, -1][a.d] * k, p[0][1] + [-1, 0, 1, 0][a.d] * k], ...p.slice(1)]; }
+  p = clean(p); snakeBody(p, look);
+  if (s.snake === 1 && s.power && p.length > 1) { const [q, r] = [p[p.length - 1], p[p.length - 2]], dx = q[0] - r[0], dy = q[1] - r[1]; head(q[0], q[1], Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0, look, 15); }
+  if (!a && E.look(s, d) === 'eat') { const f = [[0, -1], [1, 0], [0, 1], [-1, 0]][d]; line([[p[0][0] + f[0] * 16, p[0][1] + f[1] * 16], [p[0][0] + f[0] * 25, p[0][1] + f[1] * 25]], 3, '#ff8f86'); }
+  head(p[0][0], p[0][1], d, look);
+}
+function drawTitle(a) {                    // down the hole into the next room
+  const pal = DEPTH[Math.floor((G.run.n - 1) / 5) % DEPTH.length], t = 1 - (1 - a.t) ** 2;
+  for (let i = 5; i >= 0; i--) disc(M, M, Math.max(1, (i + t) * 46 - 8), i % 2 ? pal.f[0] : pal.f[1]); disc(M, M, 96, '#0b0705');
+  txt(`Room ${G.run.n}`, M, M, 52, INK, 'center', true); if (a.record) txt('Your deepest yet', M, 352, 31, GREEN, 'center', true); else if (G.run.daily && G.run.n === 1) txt('Daily run', M, 352, 30, GOLD, 'center', true);
+  if (a.bonus) txt('Fewest moves: +1 step back', M, 104, 27, INK);
+}
+function drawPlay() {
+  if (onTitle()) return drawTitle(anim);
+  drawRoom(); const s = G.s, r = G.run;
+  txt('Room ' + r.n, M, 31, 28, INK, 'center', true);
+  if (G.note) txt(G.note, M, 422, 27, INK, 'center', true);
+  if (!s.out) { const b = E.buttons(s), at = { up: [26, 227], down: [50, 329], start: [404, 125] }, none = !E.ways(s).length; for (const k in at) { const w = E.look(s, b[k]); arrow(...at[k], b[k], none && k === 'start' && E.canTurn(s) ? GOLD : w === 'break' ? '#f0a35a' : w ? INK : DIM); } }
+  backSign(376, 329, r.undos && G.hist.length ? INK : DIM); txt(String(r.undos), 401, 330, 28, r.undos ? INK : RED, 'center', true);
+}
+// Garmin's own sign for "press this button": a short arc at the edge of the screen, next to it
+function hint(b) { const a = { start: -30, back: 30, up: 180, down: 150 }[b] * Math.PI / 180; c.lineCap = 'round'; for (const [w, col] of [[17, '#000'], [7, INK]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(M, M, 221, a - 0.13, a + 0.13); c.stroke(); } }
+function rows(items, y, step, line2) { hint('start'); items.forEach((t, i) => { const on = i === G.sel; if (on) box(78, y + i * step - step / 2 + 3, 298, step - 6, 16, '#3d291b'); txt(t, M, y + i * step + 1, 31, on ? INK : SOFT, 'center', on); }); void line2; }
+function coil(x, y, look, r = 1) { const p = []; for (let i = 0; i <= 26; i++) { const g = i / 26, q = 4.7 - g * 9.6, R = (15 + 22 * (1 - g)) * r; p.push([x + Math.cos(q) * R * 1.35, y + Math.sin(q) * R * 0.8]); } line(p, 19 * r, look.edge); for (let i = p.length - 1; i > 0; i--) line([p[i], p[i - 1]], 13 * r, mix(look.a, look.b, i / 26)); head(p[0][0], p[0][1], 3, look, 14 * r); }
+function drawMenu() { coil(M + 4, 62, SNAKES[open(save.snake) ? save.snake : 0]); txt('Slow Snake', M, 132, 47, INK, 'center', true); if (save.best) txt(`Deepest: room ${save.best}`, M, 169, 25, GOLD); rows(MENU, 208, 48); if (G.sel === 1) txt(save.day === today() ? `Today: room ${save.dayBest}` : 'Not played', M, 409, 24, GOLD); else if (G.sel === 2) txt(SNAKES[save.snake].name, M, 409, 24, GOLD); }
+function drawHelp() { txt('How to play', M, 72, 34, INK, 'center', true); ['One press moves one square.', 'Eat all, then leave by the hole.', 'Every bite makes you longer.', 'The blue stone: short again.', 'Back takes one step back.', 'How deep can you get?'].forEach((t, i) => txt(t, M, 126 + i * 42, 28, i % 2 ? SOFT : INK)); txt('Back', M, 398, 26, GOLD, 'center', true); }
+function drawSnakes() {
+  txt('Snakes', M, 52, 32, INK, 'center', true);
+  SNAKES.forEach((k, i) => { const y = 134 + i * 88, on = i === G.sel, ok = open(i); if (on) box(38, y - 40, 378, 80, 20, '#3d291b'); c.globalAlpha = ok ? 1 : 0.35; coil(104, y, k, 0.8); c.globalAlpha = 1; txt(k.name, 160, y - 15, 30, on ? INK : SOFT, 'left', true); txt(ok ? k.text : `At ${k.at} rooms in total`, 160, y + 17, 25, ok ? SOFT : GOLD, 'left'); });
+  txt(`Rooms cleared: ${save.total}`, M, 404, 25, GOLD); hint('start');
+}
+function drawOver() {
+  const e = G.end, k = SNAKES.findIndex((q, i) => i && save.total < q.at), fresh = SNAKES.find(q => q.at > e.was && q.at <= save.total);
+  txt(e.gaveUp ? 'Gave up in' : 'Stuck in', M, 66, 30, SOFT); txt(`Room ${e.n}`, M, 132, 60, INK, 'center', true);
+  txt(G.run.jump ? 'A try-out, not counted' : e.record ? 'Your deepest yet' : `Deepest: room ${save.best}`, M, 196, 30, e.record ? GREEN : SOFT, 'center', e.record);
+  if (fresh) txt(`New snake: ${fresh.name}`, M, 262, 31, GOLD, 'center', true); else if (k > 0 && !G.run.jump) { const lo = SNAKES[k - 1].at, m = SNAKES[k].at - save.total; txt(`${m} more ${m === 1 ? 'room' : 'rooms'} to ${SNAKES[k].name}`, M, 254, 28, INK); box(127, 280, 200, 9, 5, '#3a2c20'); box(127, 280, Math.max(9, 200 * (save.total - lo) / (SNAKES[k].at - lo)), 9, 5, GREEN); }
+  box(127, 330, 200, 54, 27, '#3f7a34'); txt('Again', M, 358, 32, INK, 'center', true); hint('start'); hint('back'); txt('Again', 398, 126, 24, SOFT, 'right'); txt('Menu', 398, 330, 24, SOFT, 'right');
+}
+function drawPause() { txt('Slow Snake', M, 62, 30, SOFT, 'center', true); txt(`Room ${G.run.n}`, M, 100, 28, GOLD, 'center', true); rows(pauseItems(), 160, 56); }
+const VIEW = { play: drawPlay, menu: drawMenu, help: drawHelp, snakes: drawSnakes, over: drawOver, pause: drawPause };
+function draw() {
+  const w = cv.clientWidth || 340, k = Math.min(3, window.devicePixelRatio || 1), size = Math.round(w * k); if (cv.width !== size) cv.width = cv.height = size;
+  c.setTransform(size / S, 0, 0, size / S, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, S, S); VIEW[G.mode]();
+}
+function play(a) { if (still && a.kind !== 'none') a.ms = 1; anim = { ...a, t: 0, t0: performance.now() }; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
+function tick(now) { if (!anim) return; anim.t = Math.min(1, Math.max(0, (now - anim.t0) / anim.ms)); if (anim.t >= 1) return settle(); draw(); raf = requestAnimationFrame(tick); }
+function settle() { if (!anim) return; const f = anim.then; anim = null; cancelAnimationFrame(raf); if (f) f(); keepRun(); draw(); }   // a new press never waits for a movement to finish
+
+// ---- start --------------------------------------------------------------------------------------------------------------
+new ResizeObserver(() => draw()).observe(cv); document.fonts?.ready.then(draw); document.fonts?.load('700 28px "Roboto Condensed"').then(draw, () => {});
+window.claude?.hot?.snapshot(() => { settle(); return { G }; });
+const start = d => {
+  if (!d || !d.G) { try { const k = JSON.parse(localStorage.getItem(KEY + '-run') || 'null'); if (k && k.pool === POOL) d = k; } catch { /* no storage */ } }
+  if (d && d.G && VIEW[d.G.mode]) G = d.G; if (G.mode === 'play' && G.s.out) return out(); draw();
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+window.SlowSnake.debug = { get G() { return G; }, press, go, draw, settle, begin, save };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slow Snake</title>
+<meta name="claude:search" content="A playable prototype of Slow Snake, a puzzle version of the classic Snake game on a round watch. The snake moves one square per press: the player eats apples and mice, pushes boxes, leaves each room by a hole, takes steps back, and crosses a blue stone to get short again. The score is how deep you get. It has a daily run and snakes to unlock, in an underground burrow look with grass at the top.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&family=Roboto+Condensed:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--soil:#2a1910;--deep:#1b100a;--ink:#fbf1e4;--soft:#d9c4ab;--grass:#6fae45;--apple:#ef4f38;--gold:#f6bd48}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+.ground{position:absolute;inset:0 0 auto;width:100%;height:1100px;z-index:-1}
+header,main{max-width:1160px;margin:auto;padding-inline:max(4vw,16px)}
+header{padding-top:18px;height:118px}
+h1,h2{font-family:Grandstander,"Baloo 2",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,48px)}
+header p{margin:4px 0 0;font-weight:700;color:#e9f5da}
+main{display:grid;gap:34px;padding-bottom:56px}
+h2{font-size:23px;margin-bottom:10px}
+p,ul,dl{margin:0;max-width:62ch}
+ul{padding-left:1.1em;display:grid;gap:8px}
+
+/* the watch */
+.stage{display:grid;justify-items:center;gap:28px}
+.watch{--w:min(calc(100vw - 32px),520px);position:relative;width:var(--w);height:var(--w);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.strap{position:absolute;left:25%;right:25%;height:26%;background:linear-gradient(90deg,#15171a,#2b2f34 30%,#2b2f34 70%,#15171a);border-radius:18px}
+.strap:first-child{top:-3%}.strap+.strap{bottom:-3%}
+.case{pointer-events:none;position:absolute;inset:7%;border-radius:50%;background:radial-gradient(circle at 34% 26%,#8d949c,#4b5157 42%,#23272b 78%);box-shadow:0 18px 40px #0009,inset 0 0 0 2px #0006}
+.case::after{content:"";position:absolute;inset:4.6%;border-radius:50%;background:#050505;box-shadow:0 0 0 3px #15181b}
+canvas{position:absolute;inset:12.4%;width:75.2%;height:75.2%;border-radius:50%;background:#000;cursor:pointer;touch-action:none;outline-offset:6px}
+.watch button{position:absolute;width:56px;height:64px;margin:-32px -28px;padding:0;border:0;background:none;color:var(--ink);font:700 14px "Nunito Sans",system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.watch button::before{content:"";position:absolute;inset:7px 18px;border-radius:7px;background:linear-gradient(90deg,#a8afb6,#5b6168);box-shadow:0 2px 5px #0008;transform:rotate(var(--r));transition:transform .06s}
+.watch button:active::before,.watch button.on::before{transform:rotate(var(--r)) translateX(var(--p))}
+.watch button[disabled]{cursor:default}.watch button[disabled]::before{opacity:.6}
+button:focus-visible,canvas:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:10px}
+.names .tap{display:none}@media(pointer:coarse){.names span{display:none}.names .tap{display:inline}}
+.names{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;font-size:14px;color:var(--soft);text-align:center}
+kbd{font:700 13px/1 "Nunito Sans",system-ui,sans-serif;display:inline-block;padding:4px 7px;border-radius:6px;background:var(--ink);color:#2a1910;margin-inline:1px}
+b{color:#fff}
+
+/* the text beside it */
+.side{display:grid;gap:30px;align-content:start}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 16px}
+dt{font-weight:700}dd{margin:0;color:var(--soft)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tools button,.tools label{min-height:44px;padding:9px 15px;border:0;border-radius:12px;background:#4a2f1f;color:var(--ink);font:700 16px/1.6 "Nunito Sans",system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:9px}
+.tools button:hover,.tools label:hover{background:#5d3c28}
+input{width:20px;height:20px;accent-color:var(--apple);margin:0}
+.small{font-size:14px;color:var(--soft);margin-top:10px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(min-width:960px){main{grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:56px;align-items:start}.watch{--w:min(46vw,540px,calc(100vh - 210px))}.side{padding-top:72px}}
+@media(max-width:480px){.watch{--w:calc(100vw - 20px)}main{padding-inline:10px}.side{padding-inline:8px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg class="ground" viewBox="0 0 1240 1100" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+  <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1f5d63"/><stop offset="1" stop-color="#3f8a72"/></linearGradient><linearGradient id="end" x2="0" y2="1"><stop stop-color="#24150d"/><stop offset="1" stop-color="#1b100a"/></linearGradient></defs>
+  <path fill="url(#sky)" d="M0 0h1240v170H0z"/>
+  <path fill="#2f7a55" d="M0 92c150-34 260 12 420-6s240-40 400-16 260 20 420-10v90H0z"/>
+  <path fill="#4f8d36" d="M0 128c120-22 220-4 350-14s210-20 330-6 200 16 320 0 160-12 240-4v80H0z"/>
+  <path fill="#4a2b1a" d="M0 152c140-14 240 6 380-4s230-14 360 0 180 10 300-2 130-6 200 0v260H0z"/>
+  <path fill="#3a2115" d="M0 330c170 34 280-18 440 6s250 30 420 0 230-24 380 8v300H0z"/>
+  <path fill="#2d1a10" d="M0 540c190-30 310 24 480 4s270-34 430 0 210 22 330-6v320H0z"/>
+  <path fill="url(#end)" d="M0 770c200 26 330-22 500 0s290 22 440-6 190-8 300 10v326H0z"/>
+  <g fill="none" stroke="#2b1a10" stroke-width="7" stroke-linecap="round"><path d="M92 150c8 60-30 90-12 150s-22 80-10 130"/><path d="M84 236c30 18 34 44 62 52"/><path d="M1160 148c-14 70 24 110 2 170s18 90 4 140"/><path d="M1158 262c-34 14-40 46-70 58" stroke-width="5"/></g>
+  <g fill="#6d4a33"><ellipse cx="190" cy="470" rx="26" ry="17"/><ellipse cx="60" cy="640" rx="18" ry="12"/><ellipse cx="150" cy="800" rx="30" ry="18"/></g>
+  <g fill="#8a6247"><ellipse cx="184" cy="464" rx="15" ry="8"/><ellipse cx="143" cy="793" rx="16" ry="7"/></g>
+</svg>
+<header><h1>Slow Snake</h1><p>It only moves when you press.</p></header>
+<main>
+  <section class="stage" aria-label="The watch">
+    <div class="watch" id="watch">
+      <i class="strap"></i><i class="strap"></i>
+      <button id="b-light" style="left:14.2%;top:28.5%;--r:30deg;--p:3px" disabled aria-label="Light button, not used"></button>
+      <button id="b-up" style="left:6.4%;top:50%;--r:0deg;--p:4px" aria-label="Up. Hold for the menu"></button>
+      <button id="b-down" style="left:14.2%;top:71.5%;--r:-30deg;--p:3px" aria-label="Down"></button>
+      <button id="b-start" style="left:85.8%;top:28.5%;--r:-30deg;--p:-3px" aria-label="Start"></button>
+      <button id="b-back" style="left:85.8%;top:71.5%;--r:30deg;--p:-3px" aria-label="Back"></button>
+      <div class="case"></div>
+      <canvas id="screen" tabindex="0" role="img" aria-label="Watch screen"></canvas>
+    </div>
+    <p class="names"><span><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd> move</span><span><kbd>Enter</kbd> choose</span><span><kbd>Backspace</kbd> step back</span><span class="tap">Tap the side you want to go to. The buttons work too.</span></p>
+    <p class="sr" id="say" aria-live="polite"></p>
+  </section>
+  <section class="side">
+    <div>
+      <h2>How it plays</h2>
+      <ul>
+        <li>Eat everything in the room, then leave by the hole. The number on the hole shows what is left.</li>
+        <li>Every bite makes you longer, and you stay that long in the next room. So <b>your own body becomes the puzzle</b>.</li>
+        <li>Every third room has a <b>blue stone</b>. Go over it and you are short again. Cross it early and this room gets easier; after the last bite, the next one does.</li>
+        <li><b>How deep can you get?</b> Stuck with no steps back left, and the run is over. The rooms you clear also unlock two more snakes.</li>
+        <li>You start with 5 steps back. Each room gives you one more, and a second one if you used the fewest moves.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>The watch's buttons</h2>
+      <dl>
+        <dt>Start <kbd>P</kbd></dt><dd>straight on (top right)</dd>
+        <dt>Up <kbd>Q</kbd></dt><dd>up or left (middle left)</dd>
+        <dt>Down <kbd>A</kbd></dt><dd>down or right (bottom left)</dd>
+        <dt>Back <kbd>L</kbd></dt><dd>one step back (bottom right)</dd>
+        <dt>Hold Up <kbd>Esc</kbd></dt><dd>the menu</dd>
+      </dl>
+      <p class="small">Arrows on the screen's edge show where each button takes you now. Click the drawn buttons to feel it.</p>
+    </div>
+    <div>
+      <h2>Jump to a later room</h2>
+      <p>To see what comes, without playing up to it. These runs don't count as your deepest.</p>
+      <div class="tools" id="tools">
+        <button id="j3" data-n="3">Room 3, blue stone</button><button id="j4" data-n="4">Room 4, boxes</button><button id="j7" data-n="7">Room 7, a mouse</button><button id="j12" data-n="12">Room 12</button><button id="j18" data-n="18">Room 18</button>
+        <label for="all"><input type="checkbox" id="all"> All snakes</label>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="engine.js"></script>
+<script src="rooms.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
