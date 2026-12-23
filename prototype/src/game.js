@@ -228,7 +228,7 @@ function drawOver() {
 function drawPause() { txt('Slow Snake', M, 62, 30, SOFT, 'center', true); txt(`Room ${G.run.n}`, M, 100, 28, GOLD, 'center', true); rows(pauseItems(), 160, 56); }
 const VIEW = { play: drawPlay, menu: drawMenu, help: drawHelp, snakes: drawSnakes, over: drawOver, pause: drawPause };
 function draw() {
-  const w = cv.clientWidth || 340, k = Math.min(3, window.devicePixelRatio || 1), size = Math.round(w * k); if (cv.width !== size) cv.width = cv.height = size;
+  const w = cv.clientWidth || 340, k = Math.min(3, window.devicePixelRatio || 1), size = Math.round(w * k); if (cv.width !== size || cv.height !== size) cv.width = cv.height = size; // a new canvas is 300 x 150
   c.setTransform(size / S, 0, 0, size / S, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, S, S); VIEW[G.mode]();
 }
 function play(a) { if (still && a.kind !== 'none') a.ms = 1; anim = { ...a, t: 0, t0: performance.now() }; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
