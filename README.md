@@ -3,6 +3,8 @@
 A Snake for Garmin watches that **only moves when you press**. It's a puzzle, not a test of speed: eat everything in the
 room, leave by the hole, and stay as long as you grew. How deep can you get?
 
+**[Play it in your browser](https://zipel.github.io/slowsnake/)**, with the same rooms and rules as on the watch.
+
 ![Three rooms: a green snake with the way out open, a Rock python and a mouse, and a long snake with a box, a blue stone and a mouse](docs/images/rooms.png)
 
 - **One press, one step.** No clock. Put your arm down in the middle of a room and go on tomorrow.

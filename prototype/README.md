@@ -3,7 +3,8 @@
 First version 2026-12-23. It was made to answer one question before any watch code: **is it fun?** The rules, the rooms and
 the solver still live here, and the watch app is checked against them.
 
-Open `index.html` (one file, no server needed).
+Play it at https://zipel.github.io/slowsnake/, or open `index.html` (one file, no server needed). It loads nothing from
+other sites and keeps a run only in the browser.
 
 ## What to find out
 
@@ -38,6 +39,8 @@ Not in it yet: steps back earned by walking, doors and keys, sound and vibration
   writes `index.html`.
 
 After a change in `src/`: `node tools/test.js && node tools/build.js`, then `node ../tools/pack-rooms.js` for the watch.
+To put a new version online, copy `index.html` and `preview.png` (the picture for shared links, made from
+`tools/preview.html`) to `slowsnake/` in the zipel.github.io repository.
 
 ## Changes after the owner's tests
 

@@ -5,15 +5,22 @@
 <title>Slow Snake</title>
 <meta name="claude:search" content="A playable prototype of Slow Snake, a puzzle version of the classic Snake game on a round watch. The snake moves one square per press: the player eats apples and mice, pushes boxes, leaves each room by a hole, takes steps back, and crosses a blue stone to get short again. The score is how deep you get. It has a daily run and snakes to unlock, in an underground burrow look with grass at the top.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&family=Roboto+Condensed:wght@500;700&display=swap">
+<meta name="description" content="Slow Snake is a Snake that only moves when you press. Play the puzzle game in your browser. It is being made as a free game for Garmin watches.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Slow Snake">
+<meta property="og:description" content="A Snake that only moves when you press. How deep can you get? Play it in your browser.">
+<meta property="og:url" content="https://zipel.github.io/slowsnake/">
+<meta property="og:image" content="https://zipel.github.io/slowsnake/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2315300f'/%3E%3Ccircle cx='16' cy='16' r='12.5' fill='%239ce262'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='11' cy='14' r='4'/%3E%3Ccircle cx='21' cy='14' r='4'/%3E%3C/g%3E%3Cg fill='%2314100d'%3E%3Ccircle cx='11' cy='15.5' r='2'/%3E%3Ccircle cx='21' cy='15.5' r='2'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root{color-scheme:dark;--soil:#2a1910;--deep:#1b100a;--ink:#fbf1e4;--soft:#d9c4ab;--grass:#6fae45;--apple:#ef4f38;--gold:#f6bd48}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.55 system-ui,sans-serif;overflow-x:clip}
 .ground{position:absolute;inset:0 0 auto;width:100%;height:1100px;z-index:-1}
 header,main{max-width:1160px;margin:auto;padding-inline:max(4vw,16px)}
 header{padding-top:18px;height:118px}
-h1,h2{font-family:Grandstander,"Baloo 2",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1,h2{font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",Quicksand,system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
 h1{font-size:clamp(34px,6vw,48px)}
 header p{margin:4px 0 0;font-weight:700;color:#e9f5da}
 main{display:grid;gap:34px;padding-bottom:56px}
@@ -29,22 +36,22 @@ ul{padding-left:1.1em;display:grid;gap:8px}
 .case{pointer-events:none;position:absolute;inset:7%;border-radius:50%;background:radial-gradient(circle at 34% 26%,#8d949c,#4b5157 42%,#23272b 78%);box-shadow:0 18px 40px #0009,inset 0 0 0 2px #0006}
 .case::after{content:"";position:absolute;inset:4.6%;border-radius:50%;background:#050505;box-shadow:0 0 0 3px #15181b}
 canvas{position:absolute;inset:12.4%;width:75.2%;height:75.2%;border-radius:50%;background:#000;cursor:pointer;touch-action:none;outline-offset:6px}
-.watch button{position:absolute;width:56px;height:64px;margin:-32px -28px;padding:0;border:0;background:none;color:var(--ink);font:700 14px "Nunito Sans",system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.watch button{position:absolute;width:56px;height:64px;margin:-32px -28px;padding:0;border:0;background:none;color:var(--ink);font:700 14px system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .watch button::before{content:"";position:absolute;inset:7px 18px;border-radius:7px;background:linear-gradient(90deg,#a8afb6,#5b6168);box-shadow:0 2px 5px #0008;transform:rotate(var(--r));transition:transform .06s}
 .watch button:active::before,.watch button.on::before{transform:rotate(var(--r)) translateX(var(--p))}
 .watch button[disabled]{cursor:default}.watch button[disabled]::before{opacity:.6}
 button:focus-visible,canvas:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:10px}
 .names .tap{display:none}@media(pointer:coarse){.names span{display:none}.names .tap{display:inline}}
 .names{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;font-size:14px;color:var(--soft);text-align:center}
-kbd{font:700 13px/1 "Nunito Sans",system-ui,sans-serif;display:inline-block;padding:4px 7px;border-radius:6px;background:var(--ink);color:#2a1910;margin-inline:1px}
-b{color:#fff}
+kbd{font:700 13px/1 system-ui,sans-serif;display:inline-block;padding:4px 7px;border-radius:6px;background:var(--ink);color:#2a1910;margin-inline:1px}
+b{color:#fff}a{color:var(--gold)}
 
 /* the text beside it */
 .side{display:grid;gap:30px;align-content:start}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 16px}
 dt{font-weight:700}dd{margin:0;color:var(--soft)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.tools button,.tools label{min-height:44px;padding:9px 15px;border:0;border-radius:12px;background:#4a2f1f;color:var(--ink);font:700 16px/1.6 "Nunito Sans",system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:9px}
+.tools button,.tools label{min-height:44px;padding:9px 15px;border:0;border-radius:12px;background:#4a2f1f;color:var(--ink);font:700 16px/1.6 system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:9px}
 .tools button:hover,.tools label:hover{background:#5d3c28}
 input{width:20px;height:20px;accent-color:var(--apple);margin:0}
 .small{font-size:14px;color:var(--soft);margin-top:10px}
@@ -114,6 +121,7 @@ input{width:20px;height:20px;accent-color:var(--apple);margin:0}
         <label for="all"><input type="checkbox" id="all"> All snakes</label>
       </div>
     </div>
+    <p class="small">Slow Snake is being made as a free game for Garmin watches. <a href="https://github.com/zipel/SlowSnake">The code is on GitHub</a>. Your deepest room and your run are kept in this browser only, and the page loads nothing from other sites.</p>
   </section>
 </main>
 <script src="engine.js"></script>

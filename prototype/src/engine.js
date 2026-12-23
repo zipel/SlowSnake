@@ -39,7 +39,7 @@
   // what a step in direction d would do: '' (not allowed), 'go', 'eat', 'push', 'short', 'out' or 'break'
   function look(s, d) {
     if (s.out) return '';
-    const c = NB[s.body[0]][d]; if (c < 0) return '';
+    const c = NB[s.body[0]][d]; if (!(c >= 0)) return '';
     if (s.walls[c]) return s.snake === 2 && s.power ? 'break' : '';
     if (c === s.exit) return left(s) ? '' : 'out';
     const i = s.body.indexOf(c); if (i >= 0 && i < s.body.length - 1) return '';        // the tip of the tail moves away in time

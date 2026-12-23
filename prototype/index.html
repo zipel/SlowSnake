@@ -5,15 +5,22 @@
 <title>Slow Snake</title>
 <meta name="claude:search" content="A playable prototype of Slow Snake, a puzzle version of the classic Snake game on a round watch. The snake moves one square per press: the player eats apples and mice, pushes boxes, leaves each room by a hole, takes steps back, and crosses a blue stone to get short again. The score is how deep you get. It has a daily run and snakes to unlock, in an underground burrow look with grass at the top.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&family=Roboto+Condensed:wght@500;700&display=swap">
+<meta name="description" content="Slow Snake is a Snake that only moves when you press. Play the puzzle game in your browser. It is being made as a free game for Garmin watches.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Slow Snake">
+<meta property="og:description" content="A Snake that only moves when you press. How deep can you get? Play it in your browser.">
+<meta property="og:url" content="https://zipel.github.io/slowsnake/">
+<meta property="og:image" content="https://zipel.github.io/slowsnake/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2315300f'/%3E%3Ccircle cx='16' cy='16' r='12.5' fill='%239ce262'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='11' cy='14' r='4'/%3E%3Ccircle cx='21' cy='14' r='4'/%3E%3C/g%3E%3Cg fill='%2314100d'%3E%3Ccircle cx='11' cy='15.5' r='2'/%3E%3Ccircle cx='21' cy='15.5' r='2'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root{color-scheme:dark;--soil:#2a1910;--deep:#1b100a;--ink:#fbf1e4;--soft:#d9c4ab;--grass:#6fae45;--apple:#ef4f38;--gold:#f6bd48}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.55 system-ui,sans-serif;overflow-x:clip}
 .ground{position:absolute;inset:0 0 auto;width:100%;height:1100px;z-index:-1}
 header,main{max-width:1160px;margin:auto;padding-inline:max(4vw,16px)}
 header{padding-top:18px;height:118px}
-h1,h2{font-family:Grandstander,"Baloo 2",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1,h2{font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",Quicksand,system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
 h1{font-size:clamp(34px,6vw,48px)}
 header p{margin:4px 0 0;font-weight:700;color:#e9f5da}
 main{display:grid;gap:34px;padding-bottom:56px}
@@ -29,22 +36,22 @@ ul{padding-left:1.1em;display:grid;gap:8px}
 .case{pointer-events:none;position:absolute;inset:7%;border-radius:50%;background:radial-gradient(circle at 34% 26%,#8d949c,#4b5157 42%,#23272b 78%);box-shadow:0 18px 40px #0009,inset 0 0 0 2px #0006}
 .case::after{content:"";position:absolute;inset:4.6%;border-radius:50%;background:#050505;box-shadow:0 0 0 3px #15181b}
 canvas{position:absolute;inset:12.4%;width:75.2%;height:75.2%;border-radius:50%;background:#000;cursor:pointer;touch-action:none;outline-offset:6px}
-.watch button{position:absolute;width:56px;height:64px;margin:-32px -28px;padding:0;border:0;background:none;color:var(--ink);font:700 14px "Nunito Sans",system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.watch button{position:absolute;width:56px;height:64px;margin:-32px -28px;padding:0;border:0;background:none;color:var(--ink);font:700 14px system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .watch button::before{content:"";position:absolute;inset:7px 18px;border-radius:7px;background:linear-gradient(90deg,#a8afb6,#5b6168);box-shadow:0 2px 5px #0008;transform:rotate(var(--r));transition:transform .06s}
 .watch button:active::before,.watch button.on::before{transform:rotate(var(--r)) translateX(var(--p))}
 .watch button[disabled]{cursor:default}.watch button[disabled]::before{opacity:.6}
 button:focus-visible,canvas:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:10px}
 .names .tap{display:none}@media(pointer:coarse){.names span{display:none}.names .tap{display:inline}}
 .names{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;font-size:14px;color:var(--soft);text-align:center}
-kbd{font:700 13px/1 "Nunito Sans",system-ui,sans-serif;display:inline-block;padding:4px 7px;border-radius:6px;background:var(--ink);color:#2a1910;margin-inline:1px}
-b{color:#fff}
+kbd{font:700 13px/1 system-ui,sans-serif;display:inline-block;padding:4px 7px;border-radius:6px;background:var(--ink);color:#2a1910;margin-inline:1px}
+b{color:#fff}a{color:var(--gold)}
 
 /* the text beside it */
 .side{display:grid;gap:30px;align-content:start}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 16px}
 dt{font-weight:700}dd{margin:0;color:var(--soft)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.tools button,.tools label{min-height:44px;padding:9px 15px;border:0;border-radius:12px;background:#4a2f1f;color:var(--ink);font:700 16px/1.6 "Nunito Sans",system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:9px}
+.tools button,.tools label{min-height:44px;padding:9px 15px;border:0;border-radius:12px;background:#4a2f1f;color:var(--ink);font:700 16px/1.6 system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:9px}
 .tools button:hover,.tools label:hover{background:#5d3c28}
 input{width:20px;height:20px;accent-color:var(--apple);margin:0}
 .small{font-size:14px;color:var(--soft);margin-top:10px}
@@ -114,6 +121,7 @@ input{width:20px;height:20px;accent-color:var(--apple);margin:0}
         <label for="all"><input type="checkbox" id="all"> All snakes</label>
       </div>
     </div>
+    <p class="small">Slow Snake is being made as a free game for Garmin watches. <a href="https://github.com/zipel/SlowSnake">The code is on GitHub</a>. Your deepest room and your run are kept in this browser only, and the page loads nothing from other sites.</p>
   </section>
 </main>
 <script>
@@ -158,7 +166,7 @@ input{width:20px;height:20px;accent-color:var(--apple);margin:0}
   // what a step in direction d would do: '' (not allowed), 'go', 'eat', 'push', 'short', 'out' or 'break'
   function look(s, d) {
     if (s.out) return '';
-    const c = NB[s.body[0]][d]; if (c < 0) return '';
+    const c = NB[s.body[0]][d]; if (!(c >= 0)) return '';
     if (s.walls[c]) return s.snake === 2 && s.power ? 'break' : '';
     if (c === s.exit) return left(s) ? '' : 'out';
     const i = s.body.indexOf(c); if (i >= 0 && i < s.body.length - 1) return '';        // the tip of the tail moves away in time
@@ -1137,7 +1145,8 @@ const open = i => $('all').checked || save.total >= SNAKES[i].at;
 
 // the run itself is kept after every step, so closing the page loses nothing
 const POOL = ROOMS.length + ROOMS[0][0], keepRun = () => { try { const on = ['play', 'pause'].includes(G.mode); on ? localStorage.setItem(KEY + '-run', JSON.stringify({ pool: POOL, G: { ...G, mode: 'play', hist: G.hist.slice(-12) } })) : localStorage.removeItem(KEY + '-run'); } catch { /* no storage */ } };
-let G = { mode: 'menu', sel: 0, run: null, s: null, hist: [], note: '', skin: null, end: null };
+const fresh = () => ({ mode: 'menu', sel: 0, run: null, s: null, hist: [], note: '', skin: null, end: null });
+let G = fresh();
 let anim = null, raf = 0;
 
 // ---- playing -----------------------------------------------------------------------------------------------------------
@@ -1253,7 +1262,7 @@ const box = (x, y, w, h, r, f) => { c.fillStyle = f; c.beginPath(); c.roundRect(
 const line = (pts, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); };
 function txt(t, x, y, size, col, align = 'center', bold = false) {      // shrinks a line that the round edge would cut
   const half = Math.sqrt(Math.max(0, M * M - (Math.abs(y - M) + size * 0.36) ** 2)) - 8, room = align === 'center' ? 2 * Math.min(half, half + (x > M ? M - x : x - M)) : align === 'left' ? M + half - x : x - (M - half);
-  for (c.font = `${bold ? 700 : 500} ${size}px "Roboto Condensed","Arial Narrow",sans-serif`; size > 15 && c.measureText(t).width > room; c.font = `${bold ? 700 : 500} ${size}px "Roboto Condensed","Arial Narrow",sans-serif`) size--;
+  for (c.font = `${bold ? 700 : 500} ${size}px "Roboto Condensed","Arial Narrow",system-ui,sans-serif`; size > 15 && c.measureText(t).width > room; c.font = `${bold ? 700 : 500} ${size}px "Roboto Condensed","Arial Narrow",system-ui,sans-serif`) size--;
   c.fillStyle = col; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(t, x, y);
 }
 function arrow(x, y, d, col, r = 11) { c.save(); c.translate(x, y); c.rotate(d * Math.PI / 2); c.fillStyle = col; c.beginPath(); c.moveTo(0, -r); c.lineTo(r * 0.95, r * 0.75); c.lineTo(-r * 0.95, r * 0.75); c.closePath(); c.fill(); c.restore(); }
@@ -1342,11 +1351,12 @@ function tick(now) { if (!anim) return; anim.t = Math.min(1, Math.max(0, (now - 
 function settle() { if (!anim) return; const f = anim.then; anim = null; cancelAnimationFrame(raf); if (f) f(); keepRun(); draw(); }   // a new press never waits for a movement to finish
 
 // ---- start --------------------------------------------------------------------------------------------------------------
-new ResizeObserver(() => draw()).observe(cv); document.fonts?.ready.then(draw); document.fonts?.load('700 28px "Roboto Condensed"').then(draw, () => {});
+new ResizeObserver(() => draw()).observe(cv);
 window.claude?.hot?.snapshot(() => { settle(); return { G }; });
 const start = d => {
   if (!d || !d.G) { try { const k = JSON.parse(localStorage.getItem(KEY + '-run') || 'null'); if (k && k.pool === POOL) d = k; } catch { /* no storage */ } }
-  if (d && d.G && VIEW[d.G.mode]) G = d.G; if (G.mode === 'play' && G.s.out) return out(); draw();
+  try { if (d && d.G && VIEW[d.G.mode]) G = d.G; if (G.mode === 'play') E.heading(G.s); if (G.mode === 'play' && G.s.out) return out(); draw(); }
+  catch { G = fresh(); keepRun(); draw(); }                // a kept run that can't be read: start at the menu
 };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 window.SlowSnake.debug = { get G() { return G; }, press, go, draw, settle, begin, save };

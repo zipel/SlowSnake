@@ -30,7 +30,8 @@ const open = i => $('all').checked || save.total >= SNAKES[i].at;
 
 // the run itself is kept after every step, so closing the page loses nothing
 const POOL = ROOMS.length + ROOMS[0][0], keepRun = () => { try { const on = ['play', 'pause'].includes(G.mode); on ? localStorage.setItem(KEY + '-run', JSON.stringify({ pool: POOL, G: { ...G, mode: 'play', hist: G.hist.slice(-12) } })) : localStorage.removeItem(KEY + '-run'); } catch { /* no storage */ } };
-let G = { mode: 'menu', sel: 0, run: null, s: null, hist: [], note: '', skin: null, end: null };
+const fresh = () => ({ mode: 'menu', sel: 0, run: null, s: null, hist: [], note: '', skin: null, end: null });
+let G = fresh();
 let anim = null, raf = 0;
 
 // ---- playing -----------------------------------------------------------------------------------------------------------
@@ -146,7 +147,7 @@ const box = (x, y, w, h, r, f) => { c.fillStyle = f; c.beginPath(); c.roundRect(
 const line = (pts, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); };
 function txt(t, x, y, size, col, align = 'center', bold = false) {      // shrinks a line that the round edge would cut
   const half = Math.sqrt(Math.max(0, M * M - (Math.abs(y - M) + size * 0.36) ** 2)) - 8, room = align === 'center' ? 2 * Math.min(half, half + (x > M ? M - x : x - M)) : align === 'left' ? M + half - x : x - (M - half);
-  for (c.font = `${bold ? 700 : 500} ${size}px "Roboto Condensed","Arial Narrow",sans-serif`; size > 15 && c.measureText(t).width > room; c.font = `${bold ? 700 : 500} ${size}px "Roboto Condensed","Arial Narrow",sans-serif`) size--;
+  for (c.font = `${bold ? 700 : 500} ${size}px "Roboto Condensed","Arial Narrow",system-ui,sans-serif`; size > 15 && c.measureText(t).width > room; c.font = `${bold ? 700 : 500} ${size}px "Roboto Condensed","Arial Narrow",system-ui,sans-serif`) size--;
   c.fillStyle = col; c.textAlign = align; c.textBaseline = 'middle'; c.fillText(t, x, y);
 }
 function arrow(x, y, d, col, r = 11) { c.save(); c.translate(x, y); c.rotate(d * Math.PI / 2); c.fillStyle = col; c.beginPath(); c.moveTo(0, -r); c.lineTo(r * 0.95, r * 0.75); c.lineTo(-r * 0.95, r * 0.75); c.closePath(); c.fill(); c.restore(); }
@@ -235,11 +236,12 @@ function tick(now) { if (!anim) return; anim.t = Math.min(1, Math.max(0, (now - 
 function settle() { if (!anim) return; const f = anim.then; anim = null; cancelAnimationFrame(raf); if (f) f(); keepRun(); draw(); }   // a new press never waits for a movement to finish
 
 // ---- start --------------------------------------------------------------------------------------------------------------
-new ResizeObserver(() => draw()).observe(cv); document.fonts?.ready.then(draw); document.fonts?.load('700 28px "Roboto Condensed"').then(draw, () => {});
+new ResizeObserver(() => draw()).observe(cv);
 window.claude?.hot?.snapshot(() => { settle(); return { G }; });
 const start = d => {
   if (!d || !d.G) { try { const k = JSON.parse(localStorage.getItem(KEY + '-run') || 'null'); if (k && k.pool === POOL) d = k; } catch { /* no storage */ } }
-  if (d && d.G && VIEW[d.G.mode]) G = d.G; if (G.mode === 'play' && G.s.out) return out(); draw();
+  try { if (d && d.G && VIEW[d.G.mode]) G = d.G; if (G.mode === 'play') E.heading(G.s); if (G.mode === 'play' && G.s.out) return out(); draw(); }
+  catch { G = fresh(); keepRun(); draw(); }                // a kept run that can't be read: start at the menu
 };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 window.SlowSnake.debug = { get G() { return G; }, press, go, draw, settle, begin, save };

@@ -38,6 +38,8 @@ watch only as long as the rooms and `Run.nextRoom` stay the same.
 - Only one of the eight parts of the rooms is in memory. Don't loop over all of them in one go: the watchdog stops the app.
 - A demo build shares the storage of the real app in the simulator, but doesn't write to it.
 - The tests take about 30 seconds. After several runs the simulator stops answering: restart it.
+- The browser version is online at https://zipel.github.io/slowsnake/, a copy of `prototype/index.html` in the
+  zipel.github.io repository. After a change to the rules or rooms, put it there too, or the daily run differs.
 
 ## Not done yet
 
